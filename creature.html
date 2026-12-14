@@ -23,8 +23,8 @@ button{font:600 18px system-ui;background:#e4002b;color:#fff;border:0;border-rad
 <div id="sub"></div>
 <div id="go">
   <h1 style="margin:0;font-size:26px">Creature finder</h1>
-  <p>A creature is hiding somewhere around you. Turn until it gets hot, then look for it through the camera.</p>
-  <p>On iPhone, tap Allow for motion and for the camera.</p>
+  <p>A creature is hiding somewhere nearby. Follow the arrow and walk to it, then turn around and look for it through the camera. Play outside.</p>
+  <p>On iPhone, tap Allow for motion, for the camera and for your location.</p>
   <button id="start">Start</button>
   <p id="err"></p>
 </div>
@@ -38,9 +38,11 @@ addEventListener('resize',resize);resize();
 
 /* ---------- where the phone points ---------- */
 // X = phone's right, Y = phone's top, Z = out of the screen, all in room coordinates. The back camera looks along -Z.
-let X=[1,0,0],Y=[0,0,1],Z=[0,-1,0],gotO=false,usePointer=false,camOK=false;
+let X=[1,0,0],Y=[0,0,1],Z=[0,-1,0],gotO=false,usePointer=false,camOK=false,heading=null;   // heading: degrees clockwise from north
+addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null)heading=(360-e.alpha)%360});
 addEventListener('deviceorientation',e=>{
   if(e.beta==null)return;gotO=true;
+  if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading;
   const a=(e.alpha||0)*D,b=e.beta*D,g=(e.gamma||0)*D,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
   X=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG];Y=[-cB*sA,cA*cB,sB];Z=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG];
 });
@@ -57,6 +59,20 @@ let AC=null;
 function beep(f,d,v){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03)}catch(e){}}
 
+/* ---------- where the player is ---------- */
+// GPS position, and the creature's own spot on the map. Distance and direction are worked out again on every fix,
+// so the arrow stays right whichever way the player wanders.
+const M=111320, STEP=.65, ARRIVE=8;          // metres per degree of latitude, metres per step, how close counts as there
+let me=null,acc=99,spot=null,far=1,gpsErr='';
+const DIRS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+function onPos(p){const c=p.coords;acc=c.accuracy;
+  me=me&&acc>12?{lat:me.lat+(c.latitude-me.lat)*.5,lon:me.lon+(c.longitude-me.lon)*.5}:{lat:c.latitude,lon:c.longitude}}
+function toSpot(){const dy=(spot.lat-me.lat)*M,dx=(spot.lon-me.lon)*M*Math.cos(me.lat*D);return {d:Math.hypot(dx,dy),b:(Math.atan2(dx,dy)/D+360)%360}}
+function hideFar(){              // 25 to 45 metres away, in any direction
+  const d=25+Math.random()*20,b=Math.random()*360*D;
+  spot={lat:me.lat+d*Math.cos(b)/M,lon:me.lon+d*Math.sin(b)/(M*Math.cos(me.lat*D))};far=d;phase='walk';
+}
+
 /* ---------- the game ---------- */
 const HOT=32,COOL=58,CATCH=7;        // degrees: camera opens, camera closes again, close enough to catch
 let C=[0,1,0],phase='off',hold=0,nextBeep=0,found=0,t0=0;
@@ -71,11 +87,12 @@ async function start(){
   try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){if(await DeviceOrientationEvent.requestPermission()!=='granted')usePointer=true}}catch(e){usePointer=true}
   try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cam.srcObject=s;await cam.play();camOK=true}
   catch(e){camOK=false}
-  $('go').style.display='none';
-  setTimeout(()=>{if(!gotO)usePointer=true;hide()},700);
+  $('go').style.display='none';phase='gps';
+  if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{gpsErr=e.message||'no location'},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});else gpsErr='no location here';
+  setTimeout(()=>{if(!gotO)usePointer=true},700);
 }
 $('start').addEventListener('click',start);
-cv.addEventListener('pointerdown',()=>{if(phase==='found')hide()});
+cv.addEventListener('pointerdown',()=>{if(phase==='found'){if(me)hideFar();else hide()}else if(phase==='gps'&&gpsErr)hide()});
 
 function creature(x,y,s,t){        // gray placeholder, drawn solid
   const bob=Math.sin(t*3)*s*.06;y+=bob;
@@ -92,7 +109,22 @@ let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
-  if(phase!=='off'){
+  if(phase==='gps'){
+    cx.fillStyle='#1c1d20';cx.fillRect(0,0,W,H);
+    $('word').textContent=gpsErr?'No location':'Finding you';
+    $('sub').textContent=gpsErr?'Location is off ('+gpsErr+'). Tap to play without walking.':me?'Waiting for a better fix: within '+Math.round(acc)+' m now. Stand in the open.':'Waiting for your location. Stand in the open.';
+    if(me&&acc<=25)hideFar();
+  }else if(phase==='walk'){
+    const s=toSpot(),heat=Math.max(0,Math.min(1,1-(s.d-ARRIVE)/Math.max(1,far-ARRIVE)));
+    cx.fillStyle=`hsl(${Math.round(225*(1-Math.pow(heat,1.3)))},75%,${Math.round(28+heat*20)}%)`;cx.fillRect(0,0,W,H);
+    const gap=1.4-1.2*Math.pow(heat,2);if(t>nextBeep){nextBeep=t+gap;t0=t;beep(300+heat*700,.09,.2)}
+    // arrow: with a compass it turns with the phone and points at the creature; without one, the top of the screen is north
+    cx.save();cx.translate(W/2,H/2);cx.rotate((s.b-(heading===null?0:heading))*D);const k=1+Math.max(0,1-(t-t0)/gap)*.12;cx.scale(k,k);
+    cx.fillStyle='#f2f2f2';cx.beginPath();cx.moveTo(0,-120);cx.lineTo(80,10);cx.lineTo(30,10);cx.lineTo(30,110);cx.lineTo(-30,110);cx.lineTo(-30,10);cx.lineTo(-80,10);cx.closePath();cx.fill();cx.restore();
+    $('word').textContent='About '+Math.max(1,Math.round(s.d/STEP))+' steps';
+    $('sub').textContent='Walk '+DIRS[Math.round(s.b/45)%8]+(heading===null?' (no compass: the top of the screen is north)':'')+' · location within '+Math.round(acc)+' m';
+    if(s.d<ARRIVE){hide();[784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.2,.2),i*120))}
+  }else if(phase!=='off'){
     const ang=Math.acos(Math.max(-1,Math.min(1,-dot(C,Z))))/D, heat=1-ang/180;   // angle between the camera and the creature
     if(phase==='cold'&&ang<HOT)phase='hot';
     if(phase==='hot'&&ang>COOL)phase='cold';
@@ -105,7 +137,7 @@ function loop(now){
       cx.fillStyle='#f2f2f2';cx.beginPath();cx.arc(W/2,H/2,40+heat*60+pulse*26,0,7);cx.fill();
       if(t>nextBeep){nextBeep=t+gap;t0=t;beep(300+heat*700,.09,.2)}
       $('word').textContent=heat<.35?'Freezing':heat<.55?'Cold':heat<.72?'Warm':'Hot';
-      $('sub').textContent=usePointer?'No motion sensor here: move the mouse to look around.':'Turn around slowly. Look up and down too.';
+      $('sub').textContent=usePointer?'No motion sensor here: move the mouse to look around.':'You are there. Turn around slowly, and look up and down too.';
     }else{
       if(!camOK){cx.fillStyle='#3a3d42';cx.fillRect(0,0,W,H)}
       // where the creature lands on the screen: its direction seen from the phone, through a ~67 degree tall lens
