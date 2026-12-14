@@ -333,15 +333,18 @@ function decorate(){
       const i=a.length?cells.length-1:0;
       LV.plats.push({cells,i,p:i}); gateCells.add(K(c.x,c.y)); return true;
     },
-    // a socket (hole) in the corridor and a block one or two tiles before it
+    // a socket (hole) in the corridor, a block a few tiles before it, and a marked track between them:
+    // the block can only ever stand on its track
     block(c,lastI){
-      for(const k of shuffle([1,2])){
+      for(const k of [...shuffle([2,3]),1]){
         const j=c.i-k; if(j<=lastI||j<1)continue;
         let free=true;for(let q=j;q<c.i;q++){const [x,y]=path[q];if(map[y][x]!==0||used.has(K(x,y)))free=false}
         if(!free)continue;
         const [bx,by]=path[j];
-        map[c.y][c.x]=2; gateCells.add(K(c.x,c.y)); used.add(K(bx,by));
-        LV.blocks.push({x:bx,y:by,px:bx,py:by,sx:c.x,sy:c.y,done:false}); return true;
+        const track=path.slice(j,c.i+1).map(([x,y])=>({x,y}));
+        track.forEach(t=>used.add(K(t.x,t.y)));
+        map[c.y][c.x]=2; gateCells.add(K(c.x,c.y));
+        LV.blocks.push({x:bx,y:by,px:bx,py:by,sx:c.x,sy:c.y,track,done:false}); return true;
       }
       return false;
     },
@@ -423,6 +426,7 @@ const woodTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height
 const doorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:woodTex,roughness:.9});
 const fieldMat=new THREE.MeshBasicMaterial({color:0x3aa0ff}), puddleMat=new THREE.MeshBasicMaterial({color:0x3aa0ff});
 const blockMat=new THREE.MeshStandardMaterial({color:0x8e6bd9,roughness:.8}), socketMat=new THREE.MeshBasicMaterial({color:0x8e6bd9});
+const trackMat=new THREE.MeshStandardMaterial({color:0xb7a6e6,roughness:.9});
 const starMat=new THREE.MeshStandardMaterial({color:0xffd23f,emissive:0x6b5200,roughness:.5});
 const starGeo=(()=>{const sh=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.13:.3,a=i/10*Math.PI*2-Math.PI/2;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
   sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:false});g.rotateX(-Math.PI/2);return g})();
@@ -472,6 +476,8 @@ function build(){
     fd.mesh.add(frame,fd.bars);fd.mesh.position.set(fd.x-ox,0,fd.y-oz);world.add(fd.mesh)});
   // pushable blocks and their sockets
   LV.blocks.forEach(bk=>{flat(new THREE.RingGeometry(.56,.69,4,1,Math.PI/4),socketMat,bk.sx,bk.sy,.014);
+    // the track: marked floor tiles from the block to its socket
+    bk.track.forEach(t=>{if(t.x===bk.sx&&t.y===bk.sy)return;const tm=new THREE.Mesh(new THREE.BoxGeometry(.8,.02,.8),trackMat);tm.position.set(t.x-ox,.006,t.y-oz);tm.receiveShadow=true;world.add(tm)});
     bk.mesh=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),blockMat);bk.mesh.castShadow=true;bk.mesh.receiveShadow=true;
     bk.px=bk.x;bk.py=bk.y;bk.mesh.position.set(bk.x-ox,bk.done?-.4:.4,bk.y-oz);world.add(bk.mesh)});
   // platforms
@@ -759,7 +765,7 @@ addEventListener('pointermove',e=>{
   const g=gridAt(e); if(!g)return;
   if(drag.bk){ // the block follows the finger one tile at a time, over free floor only
     const bk=drag.bk, tx=Math.round(g.x), ty=Math.round(g.y);
-    const can=(x,y)=>inb(x,y)&&(map[y][x]===0||(x===bk.sx&&y===bk.sy))&&!(G.state==='play'&&x===B.tx&&y===B.ty)
+    const can=(x,y)=>inb(x,y)&&bk.track.some(t=>t.x===x&&t.y===y)&&(map[y][x]===0||(x===bk.sx&&y===bk.sy))&&!(G.state==='play'&&x===B.tx&&y===B.ty)
       &&!LV.doors.some(d=>!d.open&&d.x===x&&d.y===y)&&!LV.fields.some(f=>f.x===x&&f.y===y)
       &&!LV.blocks.some(o=>o!==bk&&!o.done&&o.x===x&&o.y===y)&&!(x===LV.finish.x&&y===LV.finish.y);
     for(let n=0;n<4&&(bk.x!==tx||bk.y!==ty);n++){
