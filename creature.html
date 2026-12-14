@@ -7,87 +7,88 @@
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#e9dfc6;color:#23241f;font:16px/1.3 'Pixelify Sans',system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-button{font-family:inherit;cursor:pointer}
-/* the machine: a cream body, a dark screen surround, and a deck of controls underneath */
-#dev{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 8px);background:#e9dfc6}
-#top{flex:0 0 34px;display:flex;align-items:center;gap:12px;padding:0 8px}
-#top i{display:block;width:6px;height:22px;border-radius:3px;background:#23241f}
-#top .g{display:flex;gap:5px}
-#top b{flex:1;font-size:17px;letter-spacing:2px}
-#top span{font-size:13px;font-weight:600;color:#6b6452}
-#bezel{flex:0 0 60%;padding:10px;background:#23241f;border-radius:20px;min-height:0}
-#scr{position:relative;width:100%;height:100%;border-radius:8px;overflow:hidden;background:#14211d;color:#f1e7c9}
+html,body{margin:0;height:100%;background:#2b2d2a;color:#23241f;font:16px/1.3 'Pixelify Sans',system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font-family:inherit;cursor:pointer;padding:0}
+/* the machine is one picture (machine.avif, 959 x 1639) with a see-through hole for the screen. Everything else is placed over it
+   in percentages of that picture, and all sizes are in em so they grow and shrink with it (1em = 16px when the machine is 390 wide) */
+#dev{position:fixed;left:50%;top:50%;--w:min(100vw,calc(100dvh*959/1639));width:var(--w);height:calc(var(--w)*1639/959);transform:translate(-50%,-50%);font-size:calc(var(--w)*16/390)}
+#shell{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#dev .o{position:absolute;z-index:3}
+#title{left:34%;top:9.25%;font-size:.7em;font-weight:700;letter-spacing:.14em;color:#6b6452;white-space:nowrap}
+#scr{position:absolute;left:12.9%;top:15.8%;width:74.2%;height:45.6%;overflow:hidden;background:#14211d;color:#f1e7c9;z-index:1}
 #cam,#cv{position:absolute;inset:0;width:100%;height:100%}
 #cam{object-fit:cover;display:none;background:#000}
-#word{position:absolute;left:50%;top:14px;transform:translateX(-50%);white-space:nowrap;padding:3px 12px;border-radius:8px;background:#23241f;font-size:30px;font-weight:700;letter-spacing:1px;text-transform:uppercase;pointer-events:none}
-#sub{position:absolute;left:10px;right:10px;bottom:44px;padding:6px 10px;border-radius:8px;background:#0b1512;text-align:center;font-size:15px;pointer-events:none}
+#word{position:absolute;left:50%;top:.55em;transform:translateX(-50%);white-space:nowrap;padding:.1em .5em;border-radius:.3em;background:#23241f;font-size:1.45em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;pointer-events:none}
+#sub{position:absolute;left:.6em;right:.6em;bottom:2.7em;padding:.35em .6em;border-radius:.5em;background:#0b1512;text-align:center;font-size:.8em;pointer-events:none}
 #word:empty,#sub:empty{display:none}
-#bar{position:absolute;left:0;right:0;bottom:0;height:34px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#0b1512;font-size:14px;color:#8fa39a;z-index:5}
+#bar{position:absolute;left:0;right:0;bottom:0;height:1.75em;padding:0 .7em;display:flex;align-items:center;justify-content:space-between;background:#0b1512;color:#8fa39a;z-index:5}
+#bar span,#bar b{font-size:.75em}
 #bar b{font-weight:400;color:#f1e7c9}
-.pane{position:absolute;inset:0 0 34px 0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;z-index:4}
+.pane{position:absolute;inset:0 0 1.75em 0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.55em;padding:.8em;text-align:center;z-index:4}
 #go{display:flex;background:#14211d}
-#go h1{margin:0;font-size:34px;line-height:1.05}
-#go p{margin:0;font-size:15px;color:#8fa39a}
-#go .cta,#stop .cta{margin-top:8px;padding:9px 14px;border-radius:10px;font-size:17px;font-weight:600;letter-spacing:1px}
+#go h1{margin:0;font-size:1.7em;line-height:1.05}
+#go p{margin:0;font-size:.8em;color:#8fa39a}
+#go .cta,#stop .cta{margin-top:.3em;padding:.45em .8em;border-radius:.6em;font-size:.9em;font-weight:600;letter-spacing:.06em}
 #go .cta{background:#f08a2c;color:#23241f}
 #stop{background:#e2552d;color:#fff6e0}
-#stop b{font-size:min(92px,24vw);line-height:1}
-#stop span{font-size:24px;font-weight:600;line-height:1.15}
+#stop b{font-size:4.2em;line-height:1}
+#stop span{font-size:1.25em;font-weight:600;line-height:1.15}
 #stop .cta{background:#7d2610}
-#dex{background:#14211d;justify-content:flex-start;align-items:stretch;gap:8px;padding:10px;overflow-y:auto;touch-action:pan-y;text-align:left}
+#dex{background:#14211d;justify-content:flex-start;align-items:stretch;gap:.45em;padding:.6em;overflow-y:auto;touch-action:pan-y;text-align:left}
 #dexhd{display:flex;align-items:baseline;justify-content:space-between}
-#dexhd b{font-size:28px;line-height:1}#dexhd span{font-size:16px;font-weight:600;color:#f08a2c}
-#dexgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.dc{background:#0b1512;border-radius:8px;padding:4px 2px 6px;display:flex;flex-direction:column;align-items:center}
-.dc canvas{width:60px;height:60px}.dc b{font-size:14px}.dc span{font-size:11px;color:#8fa39a}
+#dexhd b{font-size:1.5em;line-height:1}#dexhd span{font-size:.9em;font-weight:600;color:#f08a2c}
+#dexgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3em}
+.dc{background:#0b1512;border-radius:.4em;padding:.15em .1em .3em;display:flex;flex-direction:column;align-items:center}
+.dc canvas{width:3.3em;height:3.3em}.dc b{font-size:.75em}.dc span{font-size:.6em;color:#8fa39a}
 .dc.no b{color:#8fa39a}
-#deck{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 8px}
-#deck>div{display:flex;flex-direction:column;gap:9px;justify-content:center}
-#deck .r{align-items:center}
-.lab{font-size:13px;font-weight:600;letter-spacing:1px;color:#4a4334}
-#leds{display:flex;gap:10px}
-#leds i{display:block;width:26px;height:26px;border-radius:50%;border:4px solid #23241f;background:#6b6452}
-#leds i.on{background:#ffd23f}
-#book{margin-top:8px;width:132px;height:54px;border:0;border-radius:14px;border-bottom:6px solid #0c0d0a;background:#23241f;color:#f1e7c9;font-size:20px;font-weight:700;letter-spacing:2px}
-#ok{width:min(128px,30vw);height:min(128px,30vw);border:0;border-radius:50%;border-bottom:8px solid #9c3414;background:#e2552d;color:#fff6e0;font-size:40px;font-weight:700}
-#ok:active,#book:active{transform:translateY(3px)}
-#ok:disabled{background:#b9a98a;border-bottom-color:#8f8268;color:#e9dfc6}
-#ok.hl{box-shadow:0 0 0 5px #e9dfc6,0 0 0 9px #e2552d}
+.lab{font-size:.62em;font-weight:700;letter-spacing:.1em;color:#6b6452;white-space:nowrap}
+#lab1{left:13.2%;top:67.2%}
+/* the three lamps are lit in the picture; a spent search gets a flat grey cap over its lamp */
+.led{width:4.5%;aspect-ratio:1;border-radius:50%;background:#6b6452;top:70.44%}
+.led.on{display:none}
+#book{left:12.93%;top:75.23%;width:30.03%;height:7.08%;padding-bottom:.3em;border:0;background:none;color:#f1e7c9;font-size:1.15em;font-weight:700;letter-spacing:.14em}
+#ok{left:62.9%;top:66.4%;width:24.4%;aspect-ratio:1;border:.1em solid transparent;border-radius:50%;background:none;color:#fff6e0;font-size:2.2em;font-weight:700}
+#ok:active,#book:active{padding-top:.15em}
+#ok:disabled{color:#c2401f}
+#ok.hl{border-color:#fff6e0}
+#okhint{left:58%;width:34%;top:82.5%;text-align:center}
 </style>
 </head>
 <body>
 <div id="dev">
-  <div id="top"><div class="g" aria-hidden="true"><i></i><i></i><i></i><i></i></div><b>CREATURE FINDER</b><span>CF-01</span></div>
-  <div id="bezel"><div id="scr">
+  <div id="scr">
     <video id="cam" playsinline muted autoplay></video>
     <canvas id="cv"></canvas>
     <div id="word"></div>
     <div id="sub"></div>
     <div id="go" class="pane">
       <h1>Creature finder</h1>
-      <p>A creature is hiding nearby. Follow the compass and walk to it, then find it with the camera. Play outside.</p>
-      <p>On iPhone, tap Allow for motion, for the camera and for your location.</p>
+      <p>A creature hides nearby. Walk to it with the compass, then find it with the camera.</p>
+      <p>Tap Allow for motion, camera and location.</p>
       <p id="today"></p>
       <div class="cta" id="gocta">PRESS OK TO START</div>
     </div>
     <div id="stop" class="pane"><b>STOP!</b><span>The creature is nearby</span><div class="cta">PRESS OK TO SEARCH</div></div>
     <div id="dex" class="pane"><div id="dexhd"><b>BOOK</b><span id="dexsum"></span></div><div id="dexgrid"></div></div>
     <div id="bar"><span id="barl"></span><b id="barr"></b></div>
-  </div></div>
-  <div id="deck">
-    <div><div class="lab">SEARCHES TODAY</div><div id="leds"><i></i><i></i><i></i></div><button id="book">BOOK</button></div>
-    <div class="r"><button id="ok">OK</button><div class="lab" id="okhint"></div></div>
   </div>
+  <img id="shell" src="machine.avif" alt="">
+  <div class="o" id="title">CREATURE FINDER</div>
+  <div class="o lab" id="lab1">SEARCHES TODAY</div>
+  <div id="leds"><i class="o led" style="left:14.03%"></i><i class="o led" style="left:22.42%"></i><i class="o led" style="left:30.87%"></i></div>
+  <button class="o" id="book">BOOK</button>
+  <button class="o" id="ok">OK</button>
+  <div class="o lab" id="okhint"></div>
 </div>
 <script>
 {
 const $=id=>document.getElementById(id), D=Math.PI/180;
 const cv=$('cv'),cx=cv.getContext('2d'),cam=$('cam'),scr=$('scr');
-const INK='#23241f',CREAM='#f1e7c9',DIM='#8fa39a',SCR='#14211d',ORG='#f08a2c',RED='#e2552d',DARK='#0b1512',BAR=34;
+const INK='#23241f',CREAM='#f1e7c9',DIM='#8fa39a',SCR='#14211d',ORG='#f08a2c',RED='#e2552d',DARK='#0b1512';
 const F=(w,s)=>w+' '+Math.round(s)+"px 'Pixelify Sans', system-ui, sans-serif";
-let W=0,H=0,dpr=1;                      // size of the machine's screen, not of the phone
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=scr.clientWidth;H=scr.clientHeight;cv.width=W*dpr;cv.height=H*dpr}
+let W=0,H=0,dpr=1,k=1,BAR=28;      // k: everything on the screen is sized for a screen 286 wide and scaled from there
+//                      // size of the machine's screen, not of the phone
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=scr.clientWidth;H=scr.clientHeight;k=W/286;BAR=$('bar').offsetHeight||28;cv.width=W*dpr;cv.height=H*dpr}
 addEventListener('resize',resize);resize();
 
 /* ---------- where the phone points ---------- */
@@ -247,17 +248,17 @@ const wrap=a=>((a+540)%360)-180;            // an angle as -180..180
 const mid=(a,b,y,font,col)=>{cx.font=font;cx.fillStyle=col;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(a,b,y)};
 // the half compass: the top of the dial is the way the phone faces, the letters slide round the arc but always stand upright
 function compass(s,t){
-  const hd=heading===null?0:heading,VH=H-BAR,R=Math.min(W*.45,VH*.36),ox=W/2,oy=VH-30,u=R/150;
-  mid(Math.max(1,Math.round(s.d))+' m',ox,VH*.12,F(700,Math.min(64,W*.19)),CREAM);
+  const hd=heading===null?0:heading,VH=H-BAR,R=Math.min(W*.45,VH*.34),ox=W/2,oy=VH-24*k,u=R/150,ty=VH*.115;
+  mid(Math.max(1,Math.round(s.d))+' m',ox,ty,F(700,46*k),CREAM);
   const rb=wrap(s.b-hd),behind=Math.abs(rb)>90;
-  mid(behind?'TURN AROUND':'WALK '+DIRS[Math.round(s.b/45)%8].toUpperCase(),ox,VH*.12+46,F(700,20),ORG);
-  mid(heading===null?'NO COMPASS: NORTH IS UP':'YOU ARE FACING',ox,oy-R-46,F(400,14),DIM);
-  cx.fillStyle=CREAM;cx.beginPath();cx.moveTo(ox-14,oy-R-32);cx.lineTo(ox+14,oy-R-32);cx.lineTo(ox,oy-R-12);cx.closePath();cx.fill();
-  cx.fillStyle=DARK;cx.fillRect(0,oy,W,VH-oy);cx.beginPath();cx.arc(ox,oy,R+8,Math.PI,0);cx.closePath();cx.fill();
+  mid(behind?'TURN AROUND':'WALK '+DIRS[Math.round(s.b/45)%8].toUpperCase(),ox,ty+36*k,F(700,18*k),ORG);
+  mid(heading===null?'NO COMPASS: NORTH IS UP':'YOU ARE FACING',ox,oy-R-40*k,F(400,12*k),DIM);
+  cx.fillStyle=CREAM;cx.beginPath();cx.moveTo(ox-11*k,oy-R-28*k);cx.lineTo(ox+11*k,oy-R-28*k);cx.lineTo(ox,oy-R-11*k);cx.closePath();cx.fill();
+  cx.fillStyle=DARK;cx.fillRect(0,oy,W,VH-oy);cx.beginPath();cx.arc(ox,oy,R+6*k,Math.PI,0);cx.closePath();cx.fill();
   cx.fillStyle=CREAM;cx.beginPath();cx.arc(ox,oy,R,Math.PI,0);cx.closePath();cx.fill();
   const at=(rel,r)=>[ox+Math.sin(rel*D)*r,oy-Math.cos(rel*D)*r];
   cx.strokeStyle=INK;cx.lineCap='butt';
-  for(let k=0;k<24;k++){const rel=wrap(k*15-hd);if(Math.abs(rel)>90)continue;const [x1,y1]=at(rel,R),[x2,y2]=at(rel,R-(k%3?10:20)*u);cx.lineWidth=k%3?2:4;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()}
+  for(let k=0;k<24;k++){const rel=wrap(k*15-hd);if(Math.abs(rel)>90)continue;const [x1,y1]=at(rel,R),[x2,y2]=at(rel,R-(k%3?10:20)*u);cx.lineWidth=(k%3?2:4)*u*1.6;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()}
   ['N','NE','E','SE','S','SW','W','NW'].forEach((l,i)=>{const rel=wrap(i*45-hd);if(Math.abs(rel)>82)return;const big=l.length===1,[tx,ty]=at(rel,R*.72);mid(l,tx,ty,F(700,(big?30:20)*u),l==='N'?RED:INK)});
   cx.fillStyle=ORG;
   if(!behind){const [tx,ty]=at(rb,R*.67),px=Math.cos(rb*D)*13*u,py=Math.sin(rb*D)*13*u;cx.save();cx.beginPath();cx.rect(0,0,W,oy);cx.clip();cx.beginPath();cx.moveTo(tx,ty);cx.lineTo(ox+px,oy+py);cx.lineTo(ox-px,oy-py);cx.closePath();cx.fill();cx.restore()}
@@ -273,11 +274,11 @@ function loop(now){
   cam.style.display=hunt&&camOK&&!dexOpen?'block':'none';
   let word='',sub='';
   if(phase==='done'){
-    mid('All done',W/2,VH/2-34,F(700,34),CREAM);mid('for today',W/2,VH/2+2,F(700,34),CREAM);
-    mid('New creatures come out at midnight.',W/2,VH/2+44,F(400,14),DIM);
+    mid('All done',W/2,VH/2-30*k,F(700,28*k),CREAM);mid('for today',W/2,VH/2,F(700,28*k),CREAM);
+    mid('New creatures come out at midnight.',W/2,VH/2+34*k,F(400,12*k),DIM);
     if(leftToday())next();
   }else if(phase==='gps'){
-    mid(gpsErr?'No location':'Finding you',W/2,VH/2-20,F(700,32),CREAM);
+    mid(gpsErr?'No location':'Finding you',W/2,VH/2-24*k,F(700,26*k),CREAM);
     sub=gpsErr?'Location is off ('+gpsErr+'). Press OK to play without walking.':me?'Waiting for a better fix: within '+Math.round(acc)+' m now. Stand in the open.':'Waiting for your location. Stand in the open.';
     if(me&&acc<=25)hideFar();
   }else if(phase==='walk'){
@@ -293,19 +294,19 @@ function loop(now){
     // 67 degrees wide, and the picture is scaled the same way the video is to fill the machine's screen.
     const vw=cam.videoWidth||9,vh=cam.videoHeight||16,fpx=(Math.max(vw,vh)/2)/Math.tan(33.5*D)*Math.max(W/vw,H/vh);
     const v=[dot(C,X),dot(C,Y),dot(C,Z)];
-    if(v[2]<0&&phase!=='escaped'){const sx=W/2+v[0]/-v[2]*fpx+(jump>0?Math.sin(t*60)*7:0),sy=H/2-v[1]/-v[2]*fpx;creature(cx,sx,sy,phase==='found'?110:84,t,KINDS[cur])}
+    if(v[2]<0&&phase!=='escaped'){const sx=W/2+v[0]/-v[2]*fpx+(jump>0?Math.sin(t*60)*6*k:0),sy=H/2-v[1]/-v[2]*fpx;creature(cx,sx,sy,(phase==='found'?96:72)*k,t,KINDS[cur])}
     if(phase==='search'){
-      const gap=1.3-1.15*Math.pow(heat,2),pulse=Math.max(0,1-(t-t0)/gap),bw=10+pulse*5;
+      const gap=1.3-1.15*Math.pow(heat,2),pulse=Math.max(0,1-(t-t0)/gap),bw=(8+pulse*4)*k;
       if(t>nextBeep){nextBeep=t+gap;t0=t;beep(300+heat*700,.09,.2)}
       cx.strokeStyle=`hsl(${Math.round(225*(1-Math.pow(heat,1.5)))},85%,50%)`;cx.lineWidth=bw;cx.strokeRect(bw/2,bw/2,W-bw,VH-bw);
       // one clock for the whole chase, and a dot for each tag
       left-=dt;
-      const bx=34,bwid=W-68,by=62;cx.fillStyle=INK;cx.fillRect(bx-3,by-3,bwid+6,18);cx.fillStyle=left<8?RED:CREAM;cx.fillRect(bx,by,bwid*Math.max(0,left/CLOCK),12);
-      for(let i=0;i<TAGS;i++){const dx=W/2+(i-(TAGS-1)/2)*36,dy=by+36;cx.fillStyle=INK;cx.beginPath();cx.arc(dx,dy,13,0,7);cx.fill();cx.fillStyle=i<tags?'#3fd07a':CREAM;cx.beginPath();cx.arc(dx,dy,9,0,7);cx.fill()}
+      const bx=26*k,bwid=W-52*k,by=50*k;cx.fillStyle=INK;cx.fillRect(bx-3*k,by-3*k,bwid+6*k,16*k);cx.fillStyle=left<8?RED:CREAM;cx.fillRect(bx,by,bwid*Math.max(0,left/CLOCK),10*k);
+      for(let i=0;i<TAGS;i++){const dx=W/2+(i-(TAGS-1)/2)*30*k,dy=by+30*k;cx.fillStyle=INK;cx.beginPath();cx.arc(dx,dy,11*k,0,7);cx.fill();cx.fillStyle=i<tags?'#3fd07a':CREAM;cx.beginPath();cx.arc(dx,dy,7.5*k,0,7);cx.fill()}
       if(jump>0){jump-=dt;if(jump<=0)hop()}                       // it wiggles for half a second, then hops away
       else hold=ang<CATCH?hold+dt:Math.max(0,hold-dt*2);
-      const rr=Math.min(58,W*.17);
-      cx.lineWidth=6;cx.strokeStyle=CREAM;cx.beginPath();cx.arc(W/2,H/2,rr,0,7);cx.stroke();
+      const rr=48*k;
+      cx.lineWidth=5*k;cx.strokeStyle=CREAM;cx.beginPath();cx.arc(W/2,H/2,rr,0,7);cx.stroke();
       cx.strokeStyle='#3fd07a';cx.beginPath();cx.arc(W/2,H/2,rr,-Math.PI/2,-Math.PI/2+Math.min(1,hold/HOLD)*Math.PI*2);cx.stroke();
       if(hold>=HOLD){tags++;hold=0;
         if(tags>=TAGS){phase='found';found++;isNew=!save.dex[cur];save.dex[cur]=(save.dex[cur]||0)+1;store();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,.2),i*110))}
