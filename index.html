@@ -362,8 +362,10 @@ sun.shadow.bias=-.0008;
 scene.add(sun);
 
 let WALL_H=cfg.wallH;
-const floorGeo=new THREE.BoxGeometry(.96,.12,.96);
-let wallGeo=new THREE.BoxGeometry(1,WALL_H,1);
+// floor tiles and walls are deep blocks that go down below the board, in their own colour
+const DEPTH=1.6, FLOOR_H=.12+DEPTH;
+const floorGeo=new THREE.BoxGeometry(.96,FLOOR_H,.96);
+let wallGeo=new THREE.BoxGeometry(1,WALL_H+FLOOR_H,1);
 const floorMat=new THREE.MeshStandardMaterial({color:0xbdc0c5,roughness:.95});
 const floorMat2=new THREE.MeshStandardMaterial({color:0xadb1b7,roughness:.95});
 const wallMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
@@ -394,21 +396,15 @@ function build(){
   const fa=floors.filter(([x,y])=>(x+y)%2===0),fb=floors.filter(([x,y])=>(x+y)%2===1);
   [[fa,floorMat],[fb,floorMat2]].forEach(([list,mat])=>{
     const im=new THREE.InstancedMesh(floorGeo,mat,list.length);
-    list.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.06,y-oz);im.setMatrixAt(i,m)});
-    im.receiveShadow=true;world.add(im);
+    list.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-FLOOR_H/2,y-oz);im.setMatrixAt(i,m)});
+    im.castShadow=true;im.receiveShadow=true;world.add(im);
   });
   const wm=new THREE.InstancedMesh(wallGeo,wallMat,walls.length);
-  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,WALL_H/2,y-oz);wm.setMatrixAt(i,m)});
+  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,(WALL_H-FLOOR_H)/2,y-oz);wm.setMatrixAt(i,m)});
   wm.castShadow=true;wm.receiveShadow=true;world.add(wm);
-  // board slab under everything, slightly bigger, gives the tray a visible edge when tilted
-  // the board is built from deep columns, one per solid tile, so shafts are real holes you can see down
-  const DEPTH=1.6, solidL=floors.concat(walls);
-  const cm=new THREE.InstancedMesh(new THREE.BoxGeometry(1,DEPTH,1),baseMat,solidL.length);
-  solidL.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.12-DEPTH/2,y-oz);cm.setMatrixAt(i,m)});
-  cm.castShadow=true;cm.receiveShadow=true;world.add(cm);
-  // shafts: dark pits
-  if(pitsL.length){const pm=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.02,1),pitMat,pitsL.length);
-    pitsL.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.12-DEPTH+.01,y-oz);pm.setMatrixAt(i,m)});pm.receiveShadow=true;world.add(pm)}
+  // one dark plate far below everything: the bottom of the shafts and of the gaps between tiles
+  const bottom=new THREE.Mesh(new THREE.BoxGeometry(COLS,.02,ROWS),pitMat);
+  bottom.position.y=-FLOOR_H-.01;bottom.receiveShadow=true;world.add(bottom);
   const flat=(geo,mat,x,y,h)=>{const o=new THREE.Mesh(geo,mat);o.rotation.x=-Math.PI/2;o.position.set(x-ox,h,y-oz);world.add(o);return o};
   // start tile outline, finish hole
   flat(new THREE.RingGeometry(.52,.62,4,1,Math.PI/4),startMat,spawn.cx,spawn.cy,.012);
@@ -499,7 +495,7 @@ const SL=[
 $('tunesliders').innerHTML=SL.map(([k,l,mn,mx,st])=>`<div class="sl"><label for="t_${k}">${l}</label><output id="o_${k}"></output><input type="range" id="t_${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
 function syncTune(){SL.forEach(([k])=>{$('t_'+k).value=cfg[k];$('o_'+k).textContent=(+cfg[k]).toString()});syncCfg()}
 function applyCfg(k){
-  if(k==='wallH'){WALL_H=cfg.wallH;wallGeo.dispose();wallGeo=new THREE.BoxGeometry(1,WALL_H,1);build()}
+  if(k==='wallH'){WALL_H=cfg.wallH;wallGeo.dispose();wallGeo=new THREE.BoxGeometry(1,WALL_H+FLOOR_H,1);build()}
   if(k==='fov')resize();
 }
 SL.forEach(([k])=>$('t_'+k).addEventListener('input',e=>{cfg[k]=+e.target.value;$('o_'+k).textContent=cfg[k];save();applyCfg(k)}));
