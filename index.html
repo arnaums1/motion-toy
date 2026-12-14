@@ -12,6 +12,7 @@ html,body{margin:0;height:100%;background:#1c1d20;color:var(--ink);font:15px/1.4
 #view canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
 #hud b{font-weight:800;font-size:15px;flex:1;text-shadow:0 1px 3px #000}
+@media(max-width:420px){#hud b{visibility:hidden}}
 #hud button{pointer-events:auto}
 button{font:600 14px system-ui;background:#2b2d31;color:var(--ink);border:0;border-radius:10px;padding:10px 14px;min-height:44px}
 button:active{background:#3a3d42}
@@ -164,19 +165,19 @@ $('flipy').addEventListener('click',()=>{cfg.fy=!cfg.fy;save();syncCfg()});
 syncCfg();
 
 /* ---------- dungeon generation ---------- */
-const N=27; // grid size
+const COLS=9,ROWS=15; // chunky portrait board
 let map,rooms,spawn;
 function gen(){
-  map=Array.from({length:N},()=>Array(N).fill(1));
+  map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
   rooms=[];
-  for(let t=0;t<120&&rooms.length<9;t++){
-    const w=3+Math.floor(Math.random()*5),h=3+Math.floor(Math.random()*5);
-    const x=1+Math.floor(Math.random()*(N-w-2)),y=1+Math.floor(Math.random()*(N-h-2));
+  for(let t=0;t<200&&rooms.length<6;t++){
+    const w=2+Math.floor(Math.random()*3),h=2+Math.floor(Math.random()*3);
+    const x=1+Math.floor(Math.random()*(COLS-w-1)),y=1+Math.floor(Math.random()*(ROWS-h-1));
     if(rooms.some(r=>x<r.x+r.w+1&&x+w+1>r.x&&y<r.y+r.h+1&&y+h+1>r.y))continue;
-    rooms.push({x,y,w,h,cx:x+(w>>1),cy:y+(h>>1)});
+    rooms.push({x,y,w,h,cx:x+Math.floor(Math.random()*w),cy:y+Math.floor(Math.random()*h)});
     for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)map[j][i]=0;
   }
-  rooms.sort((a,b)=>a.cx-b.cx);
+  rooms.sort((a,b)=>a.cy-b.cy);
   const carveH=(x1,x2,y)=>{for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)map[y][x]=0};
   const carveV=(y1,y2,x)=>{for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)map[y][x]=0};
   for(let i=1;i<rooms.length;i++){
@@ -184,12 +185,7 @@ function gen(){
     if(Math.random()<.5){carveH(a.cx,b.cx,a.cy);carveV(a.cy,b.cy,b.cx)}
     else{carveV(a.cy,b.cy,a.cx);carveH(a.cx,b.cx,b.cy)}
   }
-  // a couple of extra loops
-  for(let k=0;k<2&&rooms.length>3;k++){
-    const a=rooms[Math.floor(Math.random()*rooms.length)],b=rooms[Math.floor(Math.random()*rooms.length)];
-    if(a!==b){carveH(a.cx,b.cx,a.cy);carveV(a.cy,b.cy,b.cx)}
-  }
-  spawn=rooms[Math.floor(rooms.length/2)];
+  spawn=rooms[0];
 }
 
 /* ---------- three.js scene ---------- */
@@ -201,70 +197,66 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x1c1d20);
-const camera=new THREE.PerspectiveCamera(45,1,.1,200);
+const camera=new THREE.PerspectiveCamera(32,1,.5,200);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x44474d,.55));
-const sun=new THREE.DirectionalLight(0xffffff,.75);
-sun.position.set(-8,30,-12);
+const sun=new THREE.DirectionalLight(0xffffff,.8);
+sun.position.set(-6,24,-9);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:80});
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:60});
 sun.shadow.bias=-.0008;
-scene.add(sun);scene.add(sun.target);
+scene.add(sun);
 
-const WALL_H=1.4;
-const floorGeo=new THREE.BoxGeometry(.94,.1,.94);
+const WALL_H=.9;
+const floorGeo=new THREE.BoxGeometry(.96,.12,.96);
 const wallGeo=new THREE.BoxGeometry(1,WALL_H,1);
-const floorMat=new THREE.MeshStandardMaterial({color:0xb9bcc1,roughness:.95});
-const floorMat2=new THREE.MeshStandardMaterial({color:0xa9adb3,roughness:.95});
+const floorMat=new THREE.MeshStandardMaterial({color:0xbdc0c5,roughness:.95});
+const floorMat2=new THREE.MeshStandardMaterial({color:0xadb1b7,roughness:.95});
 const wallMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
-const baseMat=new THREE.MeshStandardMaterial({color:0x2a2c30,roughness:1});
+const baseMat=new THREE.MeshStandardMaterial({color:0x5c6067,roughness:1});
 const ballMat=new THREE.MeshStandardMaterial({color:0xe4002b,roughness:.4});
-let world=new THREE.Group();scene.add(world);
+// the board pivots around its centre, like a wooden labyrinth
+const board=new THREE.Group();scene.add(board);
+let world=new THREE.Group();board.add(world);
 let ball;
 
 function build(){
-  scene.remove(world);
+  board.remove(world);
   world.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
-  world=new THREE.Group();scene.add(world);
-  const isFloor=(x,y)=>x>=0&&y>=0&&x<N&&y<N&&map[y][x]===0;
+  world=new THREE.Group();board.add(world);
   const floors=[],walls=[];
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    if(map[y][x]===0){floors.push([x,y]);continue}
-    let near=false;
-    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(isFloor(x+dx,y+dy))near=true;
-    if(near)walls.push([x,y]);
-  }
-  const o=(N-1)/2,m=new THREE.Matrix4();
-  // checker floor: two instanced meshes so tiles read as a grid
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)(map[y][x]?walls:floors).push([x,y]);
+  const ox=(COLS-1)/2,oz=(ROWS-1)/2,m=new THREE.Matrix4();
   const fa=floors.filter(([x,y])=>(x+y)%2===0),fb=floors.filter(([x,y])=>(x+y)%2===1);
   [[fa,floorMat],[fb,floorMat2]].forEach(([list,mat])=>{
     const im=new THREE.InstancedMesh(floorGeo,mat,list.length);
-    list.forEach(([x,y],i)=>{m.makeTranslation(x-o,-.05,y-o);im.setMatrixAt(i,m)});
+    list.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.06,y-oz);im.setMatrixAt(i,m)});
     im.receiveShadow=true;world.add(im);
   });
   const wm=new THREE.InstancedMesh(wallGeo,wallMat,walls.length);
-  walls.forEach(([x,y],i)=>{m.makeTranslation(x-o,WALL_H/2,y-o);wm.setMatrixAt(i,m)});
+  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,WALL_H/2,y-oz);wm.setMatrixAt(i,m)});
   wm.castShadow=true;wm.receiveShadow=true;world.add(wm);
-  // dark base slab under everything
-  const base=new THREE.Mesh(new THREE.BoxGeometry(N,.2,N),baseMat);
-  base.position.y=-.2;base.receiveShadow=true;world.add(base);
-  // player marker (future physics ball)
-  ball=new THREE.Mesh(new THREE.SphereGeometry(.32,24,16),ballMat);
-  ball.position.set(spawn.cx-o,.32,spawn.cy-o);ball.castShadow=true;world.add(ball);
-  camTarget.set(ball.position.x,0,ball.position.z);
-  sun.target.position.copy(camTarget);
-  sun.position.set(camTarget.x-8,30,camTarget.z-12);
+  // board slab under everything, slightly bigger, gives the tray a visible edge when tilted
+  const base=new THREE.Mesh(new THREE.BoxGeometry(COLS+.4,.5,ROWS+.4),baseMat);
+  base.position.y=-.37;base.castShadow=true;base.receiveShadow=true;world.add(base);
+  ball=new THREE.Mesh(new THREE.SphereGeometry(.34,24,16),ballMat);
+  ball.position.set(spawn.cx-ox,.34,spawn.cy-oz);ball.castShadow=true;world.add(ball);
 }
 
-const camTarget=new THREE.Vector3();
-const camOff=new THREE.Vector3(0,0,0);
-const CAM_H=17, MAX_OFF=7.5, MAX_TILT=25;
+const MAX_TILT=25;          // phone degrees that reach full board tilt
+const BOARD_TILT=10*Math.PI/180; // max board tilt
 
 function resize(){
   renderer.setSize(innerWidth,innerHeight,false);
   camera.aspect=innerWidth/innerHeight;
-  camera.fov=camera.aspect<1?55:40;
+  // fixed camera straight above, distance chosen so the whole board fits (with room for the tilt + HUD)
+  const t=Math.tan(camera.fov*Math.PI/360);
+  const w=COLS+1.4,h=ROWS+3.2;
+  const d=Math.max(h/2/t,w/2/(t*camera.aspect));
+  camera.up.set(0,0,-1); // screen-up = board's top row
+  camera.position.set(0,d,-.8); // shifted a bit so the HUD doesn't cover the top row
+  camera.lookAt(0,0,-.8);
   camera.updateProjectionMatrix();
 }
 addEventListener('resize',resize);resize();
@@ -300,19 +292,17 @@ function sensUI(b,g){
 
 /* ---------- main loop ---------- */
 const clamp=(v,a)=>Math.max(-a,Math.min(a,v));
-let last=performance.now();
+let last=performance.now(),rx=0,rz=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  // tilt relative to the recentered pose
   const b=ori.b-off.b,g=ori.g-off.g;
   const tx=clamp(g,MAX_TILT)/MAX_TILT*(cfg.fx?-1:1);
   const ty=clamp(b,MAX_TILT)/MAX_TILT*(cfg.fy?-1:1);
-  // camera slides over the map while still looking at the same spot → walls' sides show
-  const k=1-Math.exp(-dt*8);
-  camOff.x+=(tx*MAX_OFF-camOff.x)*k;
-  camOff.z+=(ty*MAX_OFF-camOff.z)*k;
-  camera.position.set(camTarget.x+camOff.x,CAM_H,camTarget.z+camOff.z);
-  camera.lookAt(camTarget);
+  // board tips like a ball labyrinth: right side down when the phone's right side goes down, top up when its top goes up
+  const k=1-Math.exp(-dt*10);
+  rx+=(ty*BOARD_TILT-rx)*k;
+  rz+=(-tx*BOARD_TILT-rz)*k;
+  board.rotation.set(rx,0,rz);
   renderer.render(scene,camera);
   $('tdi').style.transform=`translate(${tx*18}px,${ty*18}px)`;
   if($('sens').classList.contains('on'))sensUI(b,g);
