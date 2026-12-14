@@ -22,14 +22,18 @@ button:active{background:#3a3d42}
 #go{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:20}
 #go button{background:var(--red);color:#fff;font-size:18px;padding:16px 28px}
 #go p{color:var(--dim);max-width:30em;margin:0}
+#go button:disabled{background:#3a3d42;color:#8a8a8a}
+#lvl{display:none;width:130px;height:130px;border-radius:50%;border:2px solid #3a3d42;position:relative;background:radial-gradient(circle,#0e0e0e 0 25px,#3a3d42 26px 28px,#0e0e0e 29px)}
+#lvldot{position:absolute;left:55px;top:55px;width:20px;height:20px;border-radius:50%;background:var(--red)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="go">
   <h1 style="margin:0;font-size:26px">Dungeon tilt</h1>
-  <p>Hold the phone the way you normally would and tap start. That angle becomes "level". On iPhone, tap Allow on the motion popup.</p>
-  <button id="start">Start</button>
+  <p id="gomsg">Tap to turn on the motion sensors. On iPhone, tap Allow on the popup.</p>
+  <div id="lvl"><i id="lvldot"></i></div>
+  <button id="start">Enable motion</button>
   <p id="err"></p>
 </div>
 
@@ -130,7 +134,7 @@ const syncCfg=()=>{$('flipx').classList.toggle('on',cfg.fx);$('flipy').classList
 
 /* ---------- sensors ---------- */
 let ori={a:0,b:0,g:0},off={b:0,g:0},acc={x:0,y:0,z:0},rot={a:0,b:0,g:0};
-let gotO=false,gotM=false,maxA=0,lastShake=0,interval=0,needZero=true,usePointer=false;
+let gotO=false,gotM=false,maxA=0,lastShake=0,interval=0,needZero=false,usePointer=false;
 const hist=[];
 function onOri(e){
   if(e.beta==null)return;
@@ -162,7 +166,10 @@ addEventListener('pointermove',e=>{
   ori.b=(e.clientY/innerHeight-.5)*60;
 });
 
-async function start(){
+// Start is two steps: turn the sensors on, then start only while the phone is held flat (neutral)
+const NEUTRAL=8; // degrees either way that still count as flat
+let armed=false,started=false;
+async function arm(){
   let denied=false;
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
@@ -173,13 +180,28 @@ async function start(){
       await DeviceMotionEvent.requestPermission();
     }
   }catch(e){denied=true}
-  if(denied){usePointer=true;off={b:0,g:0}}
+  if(denied)usePointer=true;
   addEventListener('deviceorientation',onOri);
   addEventListener('devicemotion',onMot);
-  $('go').style.display='none';
-  setTimeout(()=>{if(!gotO&&!usePointer){usePointer=true;off={b:0,g:0};$('status').textContent='No tilt sensor — move the mouse to fake tilt.'}},1200);
+  armed=true;
+  $('start').textContent='Start';$('start').disabled=true;$('lvl').style.display='block';
+  $('gomsg').textContent='Lay the phone flat until the dot sits in the ring.';
+  setTimeout(()=>{if(!gotO&&!usePointer){usePointer=true;$('status').textContent='No tilt sensor — move the mouse to fake tilt.'}},1200);
 }
-$('start').addEventListener('click',start);
+const isNeutral=()=>usePointer||(gotO&&Math.abs(ori.b)<NEUTRAL&&Math.abs(ori.g)<NEUTRAL);
+function neutralUI(){
+  const ok=isNeutral(), c=v=>Math.max(-1,Math.min(1,v/30))*52;
+  $('start').disabled=!ok;
+  $('lvldot').style.transform=usePointer?'none':`translate(${c(ori.g)}px,${c(ori.b)}px)`;
+  $('lvldot').style.background=ok?'#2ecc71':'#e4002b';
+  $('gomsg').textContent=usePointer?'No tilt sensor here: the mouse will act as tilt.':ok?'Level. Tap Start.':'Lay the phone flat until the dot sits in the ring.';
+}
+function begin(){
+  if(!isNeutral())return;
+  off=usePointer?{b:0,g:0}:{b:ori.b,g:ori.g};
+  started=true;$('go').style.display='none';
+}
+$('start').addEventListener('click',()=>armed?begin():arm());
 const recenter=()=>{if(usePointer)off={b:0,g:0};else off={b:ori.b,g:ori.g}};
 $('recenter').addEventListener('click',recenter);
 $('zero').addEventListener('click',recenter);
@@ -191,21 +213,21 @@ $('flipy').addEventListener('click',()=>{cfg.fy=!cfg.fy;save();syncCfg()});
 syncCfg();
 
 /* ---------- dungeon generation ---------- */
-const COLS=9,ROWS=15; // chunky portrait board
+const COLS=7,ROWS=11; // tight board; the camera scales it to the same screen space
 let map,rooms,spawn;
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 // One candidate: a room in each cell of a 2x3 layout so the open space is spread over the whole board
 function genOnce(){
   const m=Array.from({length:ROWS},()=>Array(COLS).fill(1));
-  const cellsX=[[1,3],[5,7]];            // interior columns 1..7
-  const cellsY=[[1,4],[5,8],[9,13]];     // interior rows 1..13
+  const cellsX=[[1,2],[4,5]];            // interior columns 1..5, column 3 between
+  const cellsY=[[1,2],[4,6],[8,9]];      // interior rows 1..9, rows 3 and 7 between
   const order=[[0,0],[0,1],[1,1],[1,0],[2,0],[2,1]]; // snake: row, col
   const skip=Math.random()<.5?ri(1,4):-1; // sometimes drop one middle room for variety
   const rs=[];
   order.forEach(([r,c],i)=>{
     if(i===skip)return;
     const [x0,x1]=cellsX[c],[y0,y1]=cellsY[r];
-    const w=ri(2,x1-x0+1),h=ri(2,Math.min(3,y1-y0+1));
+    const w=ri(1,x1-x0+1),h=ri(1,Math.min(2,y1-y0+1));
     const x=ri(x0,x1-w+1),y=ri(y0,y1-h+1);
     for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++)m[j][k]=0;
     rs.push({x,y,w,h,cx:ri(x,x+w-1),cy:ri(y,y+h-1)});
@@ -239,12 +261,16 @@ function centre(m,rs){
   return out;
 }
 function gen(){
-  let best=null,bs=-1e9;
-  for(let t=0;t<40;t++){const c=genOnce(),sc=score(c.m);if(sc>bs){bs=sc;best=c}}
-  map=centre(best.m,best.rs);
-  rooms=best.rs;
-  spawn=rooms[0];
-  decorate();
+  // retry a few times for a map that has both a platform and a door
+  for(let tries=0;tries<30;tries++){
+    let best=null,bs=-1e9;
+    for(let t=0;t<40;t++){const c=genOnce(),sc=score(c.m);if(sc>bs){bs=sc;best=c}}
+    map=centre(best.m,best.rs);
+    rooms=best.rs;
+    spawn=rooms[0];
+    decorate();
+    if(LV.plats.length&&LV.doors.length)break;
+  }
 }
 
 /* ---------- level features: plate + door, shaft + platform, trap pits, finish ---------- */
@@ -350,7 +376,7 @@ const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex,roughne
 // the board pivots around its centre, like a wooden labyrinth
 const board=new THREE.Group();scene.add(board);
 let world=new THREE.Group();board.add(world);
-const pitMat=new THREE.MeshStandardMaterial({color:0x0c0c0d,roughness:1});
+const pitMat=new THREE.MeshStandardMaterial({color:0x1c1d20,roughness:1});
 const holeMat=new THREE.MeshBasicMaterial({color:0x0c0c0d}), finishMat=new THREE.MeshBasicMaterial({color:0x2ecc71}), startMat=new THREE.MeshBasicMaterial({color:0xe4002b});
 const doorMat=new THREE.MeshStandardMaterial({color:0xf39c12,roughness:.8});
 const platMat=new THREE.MeshStandardMaterial({color:0x4a4d52,roughness:.9}), gripMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
@@ -375,11 +401,14 @@ function build(){
   walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,WALL_H/2,y-oz);wm.setMatrixAt(i,m)});
   wm.castShadow=true;wm.receiveShadow=true;world.add(wm);
   // board slab under everything, slightly bigger, gives the tray a visible edge when tilted
-  const base=new THREE.Mesh(new THREE.BoxGeometry(COLS+.4,.5,ROWS+.4),baseMat);
-  base.position.y=-.37;base.castShadow=true;base.receiveShadow=true;world.add(base);
+  // the board is built from deep columns, one per solid tile, so shafts are real holes you can see down
+  const DEPTH=1.6, solidL=floors.concat(walls);
+  const cm=new THREE.InstancedMesh(new THREE.BoxGeometry(1,DEPTH,1),baseMat,solidL.length);
+  solidL.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.12-DEPTH/2,y-oz);cm.setMatrixAt(i,m)});
+  cm.castShadow=true;cm.receiveShadow=true;world.add(cm);
   // shafts: dark pits
   if(pitsL.length){const pm=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.02,1),pitMat,pitsL.length);
-    pitsL.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.11,y-oz);pm.setMatrixAt(i,m)});pm.receiveShadow=true;world.add(pm)}
+    pitsL.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-.12-DEPTH+.01,y-oz);pm.setMatrixAt(i,m)});pm.receiveShadow=true;world.add(pm)}
   const flat=(geo,mat,x,y,h)=>{const o=new THREE.Mesh(geo,mat);o.rotation.x=-Math.PI/2;o.position.set(x-ox,h,y-oz);world.add(o);return o};
   // start tile outline, finish hole
   flat(new THREE.RingGeometry(.52,.62,4,1,Math.PI/4),startMat,spawn.cx,spawn.cy,.012);
@@ -391,7 +420,7 @@ function build(){
   LV.doors.forEach(d=>{d.mesh=new THREE.Mesh(new THREE.BoxGeometry(.98,WALL_H,.98),doorMat);
     d.mesh.position.set(d.x-ox,d.open?-WALL_H/2+.012:WALL_H/2,d.y-oz);d.mesh.castShadow=true;d.mesh.receiveShadow=true;world.add(d.mesh)});
   LV.plats.forEach(p=>{p.mesh=new THREE.Group();
-    const slab=new THREE.Mesh(new THREE.BoxGeometry(.94,.14,.94),platMat);slab.position.y=-.07;slab.receiveShadow=true;
+    const slab=new THREE.Mesh(new THREE.BoxGeometry(.94,.4,.94),platMat);slab.position.y=-.2;slab.castShadow=true;slab.receiveShadow=true;
     const grip=new THREE.Mesh(new THREE.BoxGeometry(.5,.03,.5),gripMat);grip.position.y=.005;grip.receiveShadow=true;
     p.mesh.add(slab,grip);world.add(p.mesh)});
   pick=new THREE.Mesh(new THREE.PlaneGeometry(COLS,ROWS),new THREE.MeshBasicMaterial({visible:false}));
@@ -667,7 +696,8 @@ const clamp=(v,a)=>Math.max(-a,Math.min(a,v));
 let last=performance.now(),rx=0,rz=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  const b=ori.b-off.b,g=ori.g-off.g;
+  if(armed&&!started)neutralUI();
+  const b=started?ori.b-off.b:0,g=started?ori.g-off.g:0;
   const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-cfg.dead);
   const R=Math.max(1,cfg.range-cfg.dead);
   const tx=clamp(dz(g),R)/R*(cfg.fx?-1:1);
