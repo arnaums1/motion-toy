@@ -85,16 +85,19 @@ function hideFar(){              // 25 to 45 metres away, in any direction
 }
 
 /* ---------- the game ---------- */
-const CATCH=7;        // degrees: close enough to catch
-let C=[0,1,0],phase='off',hold=0,nextBeep=0,found=0,t0=0;
+const CATCH=7, TAGS=3, CLOCK=30, HOLD=1.2;   // degrees close enough to tag, tags to catch it, seconds for the whole chase, seconds to hold for one tag
+let C=[0,1,0],phase='off',hold=0,nextBeep=0,found=0,t0=0,tags=0,left=CLOCK,jump=0;
+// height: usually down near the floor, now and then at eye level, rarely up in the air
+const height=()=>{const r=Math.random();return (r<.8?-(10+Math.random()*22):r<.95?-8+Math.random()*16:20+Math.random()*25)*D};
+const aim=(yaw,el)=>{C=[Math.sin(yaw)*Math.cos(el),Math.cos(yaw)*Math.cos(el),Math.sin(el)]};
+// after a tag the creature hops a short way round: 40 to 90 degrees to either side, so the player sees roughly where it went
+function hop(){aim(Math.atan2(C[0],C[1])+(40+Math.random()*50)*(Math.random()<.5?-1:1)*D,height());hold=0}
 function hide(){
   // direction: the creature's real compass direction from here when that is known, otherwise somewhere away from where the phone points
   let yaw;
   if(offV&&me&&spot)yaw=toSpot().b*D-Math.atan2(offV[1],offV[0]);
   else{const f=Z.map(v=>-v);yaw=Math.atan2(f[0],f[1])+(90+Math.random()*180)*D}
-  // height: usually down near the floor, now and then at eye level, rarely up in the air
-  const r=Math.random(),el=(r<.8?-(10+Math.random()*22):r<.95?-8+Math.random()*16:20+Math.random()*25)*D;
-  C=[Math.sin(yaw)*Math.cos(el),Math.cos(yaw)*Math.cos(el),Math.sin(el)];phase='search';hold=0;
+  aim(yaw,height());phase='search';hold=0;tags=0;left=CLOCK;jump=0;
 }
 async function start(){
   $('start').disabled=true;
@@ -109,7 +112,7 @@ async function start(){
 $('start').addEventListener('click',start);
 $('search').addEventListener('click',()=>{if(phase==='near'){hide();beep(660,.12,.2)}});
 $('shuffle').addEventListener('click',()=>{if(phase==='walk'&&me){hideFar();beep(440,.12,.2)}});
-cv.addEventListener('pointerdown',()=>{if(phase==='found'){if(me)hideFar();else hide()}else if(phase==='gps'&&gpsErr)hide()});
+cv.addEventListener('pointerdown',()=>{if(phase==='found'||phase==='escaped'){if(me)hideFar();else hide()}else if(phase==='gps'&&gpsErr)hide()});
 
 function creature(x,y,s,t){        // gray placeholder, drawn solid
   const bob=Math.sin(t*3)*s*.06;y+=bob;
@@ -127,7 +130,7 @@ function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
   $('shuffle').style.display=phase==='walk'?'block':'none';$('stop').style.display=phase==='near'?'flex':'none';
-  cam.style.display=(phase==='search'||phase==='found')&&camOK?'block':'none';
+  cam.style.display=(phase==='search'||phase==='found'||phase==='escaped')&&camOK?'block':'none';
   if(phase==='gps'){
     cx.fillStyle='#1c1d20';cx.fillRect(0,0,W,H);
     $('word').textContent=gpsErr?'No location':'Finding you';
@@ -154,26 +157,35 @@ function loop(now){
     // a small mark above the dial: this is the way the phone is facing
     cx.fillStyle='#f2f2f2';cx.beginPath();cx.moveTo(cxm,cym-R-18);cx.lineTo(cxm+14,cym-R-42);cx.lineTo(cxm-14,cym-R-42);cx.closePath();cx.fill();
     $('word').textContent='About '+Math.max(1,Math.round(s.d))+' m';
-    $('sub').textContent='The orange needle points at the creature: walk '+DIRS[Math.round(s.b/45)%8]+(heading===null?' (no compass here: north is the top of the screen)':'')+' · location within '+Math.round(acc)+' m';
+    $('sub').textContent='The orange needle points at the creature: walk '+DIRS[Math.round(s.b/45)%8]+(heading===null?' (no compass here: north is the top of the screen)':'')+' · GPS accuracy ±'+Math.round(acc)+' m';
     if(s.d<ARRIVE){phase='near';$('word').textContent='';$('sub').textContent='';[880,880,1175].forEach((f,i)=>setTimeout(()=>beep(f,.18,.25),i*160))}
-  }else if(phase==='search'||phase==='found'){
+  }else if(phase==='search'||phase==='found'||phase==='escaped'){
     // the camera is on the whole time and the creature is already standing in its place; hot/cold is a frame around the picture
     if(!camOK){cx.fillStyle='#3a3d42';cx.fillRect(0,0,W,H)}
     const ang=Math.acos(Math.max(-1,Math.min(1,-dot(C,Z))))/D, heat=1-ang/180;   // angle between the camera and the creature
     // where the creature lands on the screen: its direction seen from the phone, through a ~67 degree tall lens
     const v=[dot(C,X),dot(C,Y),dot(C,Z)],fpx=(H/2)/Math.tan(33.5*D);
-    if(v[2]<0){const sx=W/2+v[0]/-v[2]*fpx,sy=H/2-v[1]/-v[2]*fpx;creature(sx,sy,phase==='found'?150:110,t)}
+    if(v[2]<0&&phase!=='escaped'){const sx=W/2+v[0]/-v[2]*fpx+(jump>0?Math.sin(t*60)*9:0),sy=H/2-v[1]/-v[2]*fpx;creature(sx,sy,phase==='found'?150:110,t)}
     if(phase==='search'){
       const gap=1.3-1.15*Math.pow(heat,2),pulse=Math.max(0,1-(t-t0)/gap),bw=16+pulse*8;
       if(t>nextBeep){nextBeep=t+gap;t0=t;beep(300+heat*700,.09,.2)}
       cx.strokeStyle=`hsl(${Math.round(225*(1-Math.pow(heat,1.5)))},85%,50%)`;cx.lineWidth=bw;cx.strokeRect(bw/2,bw/2,W-bw,H-bw);
-      hold=ang<CATCH?hold+dt:Math.max(0,hold-dt*2);
+      // one clock for the whole chase, and a dot for each tag
+      left-=dt;
+      const bx=40,bwid=W-80,by=96;cx.fillStyle='#1c1d20';cx.fillRect(bx-3,by-3,bwid+6,20);cx.fillStyle=left<8?'#e4002b':'#f2f2f2';cx.fillRect(bx,by,bwid*Math.max(0,left/CLOCK),14);
+      for(let i=0;i<TAGS;i++){const dx=W/2+(i-(TAGS-1)/2)*44,dy=by+46;cx.fillStyle='#1c1d20';cx.beginPath();cx.arc(dx,dy,16,0,7);cx.fill();cx.fillStyle=i<tags?'#2ecc71':'#f2f2f2';cx.beginPath();cx.arc(dx,dy,12,0,7);cx.fill()}
+      if(jump>0){jump-=dt;if(jump<=0)hop()}                       // it wiggles for half a second, then hops away
+      else hold=ang<CATCH?hold+dt:Math.max(0,hold-dt*2);
       cx.lineWidth=6;cx.strokeStyle='#f2f2f2';cx.beginPath();cx.arc(W/2,H/2,62,0,7);cx.stroke();
-      cx.strokeStyle='#2ecc71';cx.beginPath();cx.arc(W/2,H/2,62,-Math.PI/2,-Math.PI/2+Math.min(1,hold/1.2)*Math.PI*2);cx.stroke();
-      if(hold>=1.2){phase='found';found++;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,.2),i*110))}
+      cx.strokeStyle='#2ecc71';cx.beginPath();cx.arc(W/2,H/2,62,-Math.PI/2,-Math.PI/2+Math.min(1,hold/HOLD)*Math.PI*2);cx.stroke();
+      if(hold>=HOLD){tags++;hold=0;
+        if(tags>=TAGS){phase='found';found++;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,.2),i*110))}
+        else{jump=.5;beep(880,.12,.22);setTimeout(()=>beep(1175,.14,.22),110)}}
+      else if(left<=0){phase='escaped';[523,392,262].forEach((f,i)=>setTimeout(()=>beep(f,.25,.2),i*140))}
       $('word').textContent=heat<.35?'Freezing':heat<.55?'Cold':heat<.72?'Warm':heat<.9?'Hot':'Very hot';
-      $('sub').textContent=usePointer?'No motion sensor here: move the mouse to look around.':'Look around with the camera, down near the floor too. Hold the creature inside the ring.';
-    }else{$('word').textContent='Found '+found;$('sub').textContent='Tap to hide another one.'}
+      $('sub').textContent=usePointer?'No motion sensor here: move the mouse to look around.':tags?'It hopped away! Find it again: '+(TAGS-tags)+' to go.':'Hold the creature inside the ring. Tag it '+TAGS+' times before the time runs out.';
+    }else if(phase==='found'){$('word').textContent='Caught! '+found;$('sub').textContent='Tap to look for another one.'}
+    else{$('word').textContent='It got away!';$('sub').textContent=me?'It ran off somewhere nearby. Tap to follow it.':'Tap to try again.'}
   }
   requestAnimationFrame(loop);
 }
