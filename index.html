@@ -121,7 +121,7 @@ const $=id=>document.getElementById(id);
 const f=(v,d=1)=>v==null?'–':(v>=0?' ':'')+v.toFixed(d);
 
 /* ---------- settings ---------- */
-const DEF={tilt:15,range:32,dead:1,smooth:29,wallH:.9,fov:32,fx:false,fy:false};
+const DEF={tilt:15,range:32,dead:1,smooth:29,wallH:.9,fov:32,grav:30,fric:1.2,start:3,snap:90,bounce:.3,vmax:7,fx:false,fy:false};
 let cfg={...DEF};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('dt-cfg')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('dt-cfg',JSON.stringify(cfg))}catch(e){}};
@@ -272,11 +272,15 @@ const floorMat=new THREE.MeshStandardMaterial({color:0xbdc0c5,roughness:.95});
 const floorMat2=new THREE.MeshStandardMaterial({color:0xadb1b7,roughness:.95});
 const wallMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
 const baseMat=new THREE.MeshStandardMaterial({color:0x5c6067,roughness:1});
-const ballMat=new THREE.MeshStandardMaterial({color:0xe4002b,roughness:.4});
+const ballTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  x.fillStyle='#e4002b';x.fillRect(0,0,256,128);x.fillStyle='#f4f4f4';x.fillRect(0,56,256,16);
+  x.fillRect(0,0,256,10);x.fillRect(0,118,256,10);x.fillStyle='#1c1d20';[[40,32],[168,32],[104,96],[232,96]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,11,0,7);x.fill()});
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t})();
+const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex,roughness:.4});
 // the board pivots around its centre, like a wooden labyrinth
 const board=new THREE.Group();scene.add(board);
 let world=new THREE.Group();board.add(world);
-let ball;
+let ball,B={tx:0,ty:0,dx:0,dy:0,s:0,v:0};
 
 function build(){
   board.remove(world);
@@ -299,6 +303,7 @@ function build(){
   base.position.y=-.37;base.castShadow=true;base.receiveShadow=true;world.add(base);
   ball=new THREE.Mesh(new THREE.SphereGeometry(.34,24,16),ballMat);
   ball.position.set(spawn.cx-ox,.34,spawn.cy-oz);ball.castShadow=true;world.add(ball);
+  B={tx:spawn.cx,ty:spawn.cy,dx:0,dy:0,s:0,v:0};
 }
 
 
@@ -353,7 +358,13 @@ const SL=[
   ['dead','Dead zone (°)',0,10,.5],
   ['smooth','Response speed (higher = snappier)',1,30,1],
   ['wallH','Wall height (tiles)',.2,2,.05],
-  ['fov','Camera field of view (°)',15,70,1]
+  ['fov','Camera field of view (°)',15,70,1],
+  ['grav','Ball: gravity (roll strength)',5,80,1],
+  ['fric','Ball: rolling friction',0,6,.1],
+  ['start','Ball: slope needed to start rolling (°)',0,12,.5],
+  ['snap','Ball: snap-to-centre strength',10,250,5],
+  ['bounce','Ball: wall bounce',0,.9,.05],
+  ['vmax','Ball: max speed (tiles/s)',1,20,.5]
 ];
 $('tunesliders').innerHTML=SL.map(([k,l,mn,mx,st])=>`<div class="sl"><label for="t_${k}">${l}</label><output id="o_${k}"></output><input type="range" id="t_${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
 function syncTune(){SL.forEach(([k])=>{$('t_'+k).value=cfg[k];$('o_'+k).textContent=(+cfg[k]).toString()});syncCfg()}
@@ -374,6 +385,59 @@ $('tunecopy').addEventListener('click',async()=>{
 });
 syncTune();
 
+/* ---------- grid ball ---------- */
+const BR=.34, qTmp=new THREE.Quaternion(), axTmp=new THREE.Vector3();
+const open=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&map[y][x]===0;
+function stepBall(dt){
+  // downhill acceleration on the board, tiles/s^2: +x = right, +y = toward bottom of screen
+  const gx=-Math.sin(rz)*cfg.grav, gy=Math.sin(rx)*cfg.grav;
+  const thr=Math.sin(cfg.start*Math.PI/180)*cfg.grav;
+  if(!B.dx&&!B.dy){
+    // resting on a centre: pick the steeper axis if it's steep enough and the way is open
+    const useX=Math.abs(gx)>=Math.abs(gy), a=useX?gx:gy;
+    if(Math.abs(a)<thr)return 0;
+    const d=Math.sign(a), nx=useX?d:0, ny=useX?0:d;
+    if(!open(B.tx+nx,B.ty+ny)){ // blocked: try the other axis
+      const b=useX?gy:gx; if(Math.abs(b)<thr)return 0;
+      const e=Math.sign(b), mx=useX?0:e, my=useX?e:0;
+      if(!open(B.tx+mx,B.ty+my))return 0;
+      B.dx=mx;B.dy=my;
+    } else {B.dx=nx;B.dy=ny}
+    B.s=0;B.v=0;
+  }
+  const A=gx*B.dx+gy*B.dy;            // slope along current axis
+  const P=gx*B.dy+gy*B.dx;            // slope across it (|dx|,|dy| swapped)
+  const s0=B.s;
+  if(Math.abs(A)>=thr){ B.v+=A*dt; B.v-=B.v*cfg.fric*dt; }
+  else{ // settle: spring to the nearest centre
+    B.v+=(-cfg.snap*B.s-2*Math.sqrt(cfg.snap)*B.v)*dt;
+  }
+  B.v=Math.max(-cfg.vmax,Math.min(cfg.vmax,B.v));
+  B.s+=B.v*dt;
+  // walls: can't go past the centre toward a closed tile
+  if(B.s>0&&!open(B.tx+B.dx,B.ty+B.dy)){B.s=0;if(B.v>0)B.v=-B.v*cfg.bounce}
+  if(B.s<0&&!open(B.tx-B.dx,B.ty-B.dy)){B.s=0;if(B.v<0)B.v=-B.v*cfg.bounce}
+  // crossing halfway: the next tile becomes home
+  if(B.s>.5){B.tx+=B.dx;B.ty+=B.dy;B.s-=1}
+  else if(B.s<-.5){B.tx-=B.dx;B.ty-=B.dy;B.s+=1}
+  // near a centre: turn if the cross slope wins, or come to rest
+  if(Math.abs(B.s)<.06&&Math.abs(P)>=thr&&Math.abs(P)>Math.abs(A)&&Math.abs(B.v)<2.5){
+    const e=Math.sign(P), mx=B.dy?e:0, my=B.dx?e:0;
+    if(open(B.tx+mx,B.ty+my)){B.dx=mx;B.dy=my;B.s=0;B.v=0}
+  }
+  if(Math.abs(A)<thr&&Math.abs(B.s)<.004&&Math.abs(B.v)<.03){B.s=0;B.v=0;B.dx=0;B.dy=0}
+  return B.s-s0;
+}
+function placeBall(dt){
+  const dir={x:B.dx,y:B.dy}, before=ball.position.clone();
+  stepBall(dt);
+  const ox=(COLS-1)/2,oz=(ROWS-1)/2;
+  ball.position.set(B.tx+B.dx*B.s-ox,BR,B.ty+B.dy*B.s-oz);
+  // roll: rotate around the axis perpendicular to the movement, angle = distance / radius
+  const mvx=ball.position.x-before.x, mvz=ball.position.z-before.z, d=Math.hypot(mvx,mvz);
+  if(d>1e-5&&d<1.5){axTmp.set(mvz,0,-mvx).normalize();qTmp.setFromAxisAngle(axTmp,d/BR);ball.quaternion.premultiply(qTmp)}
+}
+
 /* ---------- main loop ---------- */
 const clamp=(v,a)=>Math.max(-a,Math.min(a,v));
 let last=performance.now(),rx=0,rz=0;
@@ -390,6 +454,7 @@ function loop(now){
   rx+=(ty*BT-rx)*k;
   rz+=(-tx*BT-rz)*k;
   board.rotation.set(rx,0,rz);
+  if(ball)placeBall(dt);
   renderer.render(scene,camera);
   $('tdi').style.transform=`translate(${tx*18}px,${ty*18}px)`;
   if($('sens').classList.contains('on'))sensUI(b,g);
