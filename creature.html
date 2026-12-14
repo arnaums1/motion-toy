@@ -14,6 +14,7 @@ html,body{margin:0;height:100%;background:#1c1d20;color:#f2f2f2;font:16px/1.4 sy
 #go{position:fixed;inset:0;background:#0e0e0e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:5}
 #go p{color:#8a8a8a;max-width:30em;margin:0}
 button{font:600 18px system-ui;background:#e4002b;color:#fff;border:0;border-radius:10px;padding:16px 28px;min-height:44px}
+#shuffle{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);display:none;font-size:15px;padding:12px 18px;background:#1c1d20;color:#f2f2f2;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -21,6 +22,7 @@ button{font:600 18px system-ui;background:#e4002b;color:#fff;border:0;border-rad
 <canvas id="cv"></canvas>
 <div id="word"></div>
 <div id="sub"></div>
+<button id="shuffle">Can't get there? Hide it again</button>
 <div id="go">
   <h1 style="margin:0;font-size:26px">Creature finder</h1>
   <p>A creature is hiding somewhere nearby. Follow the arrow and walk to it, then turn around and look for it through the camera. Play outside.</p>
@@ -92,6 +94,7 @@ async function start(){
   setTimeout(()=>{if(!gotO)usePointer=true},700);
 }
 $('start').addEventListener('click',start);
+$('shuffle').addEventListener('click',()=>{if(phase==='walk'&&me){hideFar();beep(440,.12,.2)}});
 cv.addEventListener('pointerdown',()=>{if(phase==='found'){if(me)hideFar();else hide()}else if(phase==='gps'&&gpsErr)hide()});
 
 function creature(x,y,s,t){        // gray placeholder, drawn solid
@@ -109,6 +112,7 @@ let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+  $('shuffle').style.display=phase==='walk'?'block':'none';
   if(phase==='gps'){
     cx.fillStyle='#1c1d20';cx.fillRect(0,0,W,H);
     $('word').textContent=gpsErr?'No location':'Finding you';
