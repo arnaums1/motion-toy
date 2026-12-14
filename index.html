@@ -136,20 +136,21 @@ addEventListener('pointermove',e=>{
 });
 
 async function start(){
-  const err=$('err');
+  let denied=false;
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
       const p=await DeviceOrientationEvent.requestPermission();
-      if(p!=='granted'){err.textContent='Permission denied. On iOS, close the tab and reopen the page to ask again.';return}
+      if(p!=='granted')denied=true;
     }
     if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
       await DeviceMotionEvent.requestPermission();
     }
-  }catch(e){err.textContent='Permission error: '+e.message;return}
+  }catch(e){denied=true}
+  if(denied){usePointer=true;off={b:0,g:0}}
   addEventListener('deviceorientation',onOri);
   addEventListener('devicemotion',onMot);
   $('go').style.display='none';
-  setTimeout(()=>{if(!gotO){usePointer=true;off={b:0,g:0};$('status').textContent='No tilt sensor — move the mouse to fake tilt.'}},1200);
+  setTimeout(()=>{if(!gotO&&!usePointer){usePointer=true;off={b:0,g:0};$('status').textContent='No tilt sensor — move the mouse to fake tilt.'}},1200);
 }
 $('start').addEventListener('click',start);
 const recenter=()=>{if(usePointer)off={b:0,g:0};else off={b:ori.b,g:ori.g}};
