@@ -13,7 +13,8 @@ html,body{margin:0;height:100%;background:#1c1d20;color:var(--ink);font:15px/1.4
 #hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
 #hud b{font-weight:800;font-size:15px;flex:1;text-shadow:0 1px 3px #000}
 @media(max-width:420px){#hud b{visibility:hidden}}
-#hud button{pointer-events:auto}
+#hud button{pointer-events:auto;padding:10px 11px;font-size:13px}
+@media(max-width:420px){#hud b{display:none}#hud{justify-content:flex-end}}
 button{font:600 14px system-ui;background:#2b2d31;color:var(--ink);border:0;border-radius:10px;padding:10px 14px;min-height:44px}
 button:active{background:#3a3d42}
 #tiltdot{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:56px;height:56px;border-radius:50%;background:#2b2d31;pointer-events:none}
@@ -33,8 +34,31 @@ button:active{background:#3a3d42}
 </div>
 
 <div id="view"></div>
-<div id="hud"><b>Dungeon tilt</b><button id="recenter">Recenter</button><button id="newmap">New map</button><button id="opensens">Sensors</button></div>
+<div id="hud"><b>Dungeon tilt</b><button id="recenter">Recenter</button><button id="newmap">New map</button><button id="opentune">Tune</button><button id="opensens">Sensors</button></div>
 <div id="tiltdot"><i id="tdi"></i></div>
+
+<!-- Tune sheet -->
+<style>
+#tune{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#17181b;border-top:1px solid #2f3136;border-radius:16px 16px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:none;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;touch-action:pan-y}
+#tune.on{display:flex}
+#tune .hd{display:flex;align-items:center;gap:8px}
+#tune .hd b{flex:1;font-size:16px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:2px 10px;align-items:center}
+.sl label{font-size:13px;color:#c9ccd1}
+.sl output{font:600 13px ui-monospace,Menlo,monospace;text-align:right;color:#f2f2f2}
+.sl input{grid-column:1/-1;width:100%;height:28px;accent-color:#e4002b}
+.ck{display:flex;gap:8px;flex-wrap:wrap}
+.ck label{display:flex;align-items:center;gap:6px;font-size:13px;color:#c9ccd1;background:#2b2d31;border-radius:10px;padding:0 12px;min-height:40px}
+#tunemsg{font-size:12px;color:#8a8d93;min-height:16px}
+#tunetxt{width:100%;font:12px ui-monospace,Menlo,monospace;background:#0e0e0e;color:#f2f2f2;border:1px solid #2f3136;border-radius:8px;padding:8px;display:none}
+</style>
+<div id="tune">
+  <div class="hd"><b>Tune</b><button id="tunecopy">Copy values</button><button id="tunereset">Defaults</button><button id="tuneclose">Close</button></div>
+  <div id="tunesliders"></div>
+  <div class="ck"><label><input type="checkbox" id="t_fx"> Flip left/right</label><label><input type="checkbox" id="t_fy"> Flip top/bottom</label></div>
+  <div id="tunemsg">Changes apply live and are remembered on this phone.</div>
+  <textarea id="tunetxt" rows="5" readonly></textarea>
+</div>
 
 <!-- Sensor debug screen -->
 <style>
@@ -97,10 +121,11 @@ const $=id=>document.getElementById(id);
 const f=(v,d=1)=>v==null?'–':(v>=0?' ':'')+v.toFixed(d);
 
 /* ---------- settings ---------- */
-let cfg={fx:false,fy:false};
+const DEF={tilt:4,range:25,dead:1,smooth:10,wallH:.9,fov:32,fx:false,fy:false};
+let cfg={...DEF};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('dt-cfg')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('dt-cfg',JSON.stringify(cfg))}catch(e){}};
-const syncCfg=()=>{$('flipx').classList.toggle('on',cfg.fx);$('flipy').classList.toggle('on',cfg.fy)};
+const syncCfg=()=>{$('flipx').classList.toggle('on',cfg.fx);$('flipy').classList.toggle('on',cfg.fy);if($('t_fx')){$('t_fx').checked=cfg.fx;$('t_fy').checked=cfg.fy}};
 
 /* ---------- sensors ---------- */
 let ori={a:0,b:0,g:0},off={b:0,g:0},acc={x:0,y:0,z:0},rot={a:0,b:0,g:0};
@@ -197,7 +222,7 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x1c1d20);
-const camera=new THREE.PerspectiveCamera(32,1,.5,200);
+const camera=new THREE.PerspectiveCamera(cfg.fov,1,.5,200);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x44474d,.55));
 const sun=new THREE.DirectionalLight(0xffffff,.8);
@@ -208,9 +233,9 @@ Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:
 sun.shadow.bias=-.0008;
 scene.add(sun);
 
-const WALL_H=.9;
+let WALL_H=cfg.wallH;
 const floorGeo=new THREE.BoxGeometry(.96,.12,.96);
-const wallGeo=new THREE.BoxGeometry(1,WALL_H,1);
+let wallGeo=new THREE.BoxGeometry(1,WALL_H,1);
 const floorMat=new THREE.MeshStandardMaterial({color:0xbdc0c5,roughness:.95});
 const floorMat2=new THREE.MeshStandardMaterial({color:0xadb1b7,roughness:.95});
 const wallMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
@@ -244,12 +269,11 @@ function build(){
   ball.position.set(spawn.cx-ox,.34,spawn.cy-oz);ball.castShadow=true;world.add(ball);
 }
 
-const MAX_TILT=25;          // phone degrees that reach full board tilt
-const BOARD_TILT=10*Math.PI/180; // max board tilt
 
 function resize(){
   renderer.setSize(innerWidth,innerHeight,false);
   camera.aspect=innerWidth/innerHeight;
+  camera.fov=cfg.fov;
   // fixed camera straight above, distance chosen so the whole board fits (with room for the tilt + HUD)
   const t=Math.tan(camera.fov*Math.PI/360);
   const w=COLS+1.4,h=ROWS+3.2;
@@ -290,18 +314,49 @@ function sensUI(b,g){
   drawGraph();
 }
 
+/* ---------- tune panel ---------- */
+const SL=[
+  ['tilt','Board max tilt (°)',0,15,.5],
+  ['range','Phone tilt for full board tilt (°)',5,60,1],
+  ['dead','Dead zone (°)',0,10,.5],
+  ['smooth','Response speed (higher = snappier)',1,30,1],
+  ['wallH','Wall height (tiles)',.2,2,.05],
+  ['fov','Camera field of view (°)',15,70,1]
+];
+$('tunesliders').innerHTML=SL.map(([k,l,mn,mx,st])=>`<div class="sl"><label for="t_${k}">${l}</label><output id="o_${k}"></output><input type="range" id="t_${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
+function syncTune(){SL.forEach(([k])=>{$('t_'+k).value=cfg[k];$('o_'+k).textContent=(+cfg[k]).toString()});syncCfg()}
+function applyCfg(k){
+  if(k==='wallH'){WALL_H=cfg.wallH;wallGeo.dispose();wallGeo=new THREE.BoxGeometry(1,WALL_H,1);build()}
+  if(k==='fov')resize();
+}
+SL.forEach(([k])=>$('t_'+k).addEventListener('input',e=>{cfg[k]=+e.target.value;$('o_'+k).textContent=cfg[k];save();applyCfg(k)}));
+$('t_fx').addEventListener('change',e=>{cfg.fx=e.target.checked;save();syncCfg()});
+$('t_fy').addEventListener('change',e=>{cfg.fy=e.target.checked;save();syncCfg()});
+$('opentune').addEventListener('click',()=>{syncTune();$('tune').classList.add('on')});
+$('tuneclose').addEventListener('click',()=>$('tune').classList.remove('on'));
+$('tunereset').addEventListener('click',()=>{Object.assign(cfg,DEF);save();syncTune();applyCfg('wallH');applyCfg('fov')});
+$('tunecopy').addEventListener('click',async()=>{
+  const txt='motion-toy tune '+JSON.stringify(cfg);
+  try{await navigator.clipboard.writeText(txt);$('tunemsg').textContent='Copied — paste it in the chat.'}
+  catch(e){const t=$('tunetxt');t.style.display='block';t.value=txt;t.focus();t.select();$('tunemsg').textContent='Couldn\'t copy automatically — select the text below and copy it.'}
+});
+syncTune();
+
 /* ---------- main loop ---------- */
 const clamp=(v,a)=>Math.max(-a,Math.min(a,v));
 let last=performance.now(),rx=0,rz=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   const b=ori.b-off.b,g=ori.g-off.g;
-  const tx=clamp(g,MAX_TILT)/MAX_TILT*(cfg.fx?-1:1);
-  const ty=clamp(b,MAX_TILT)/MAX_TILT*(cfg.fy?-1:1);
+  const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-cfg.dead);
+  const R=Math.max(1,cfg.range-cfg.dead);
+  const tx=clamp(dz(g),R)/R*(cfg.fx?-1:1);
+  const ty=clamp(dz(b),R)/R*(cfg.fy?-1:1);
+  const BT=cfg.tilt*Math.PI/180;
   // board tips like a ball labyrinth: right side down when the phone's right side goes down, top up when its top goes up
-  const k=1-Math.exp(-dt*10);
-  rx+=(ty*BOARD_TILT-rx)*k;
-  rz+=(-tx*BOARD_TILT-rz)*k;
+  const k=1-Math.exp(-dt*cfg.smooth);
+  rx+=(ty*BT-rx)*k;
+  rz+=(-tx*BT-rz)*k;
   board.rotation.set(rx,0,rz);
   renderer.render(scene,camera);
   $('tdi').style.transform=`translate(${tx*18}px,${ty*18}px)`;
