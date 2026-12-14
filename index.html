@@ -7,7 +7,7 @@
 <style>
 :root{--bg:#0e0e0e;--ink:#f2f2f2;--dim:#8a8a8a;--red:#e4002b;--line:#2a2a2a;--panel:#161616}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#19191b;color:var(--ink);font:15px/1.4 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#1f2427;color:var(--ink);font:15px/1.4 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0}
 #view canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
@@ -390,11 +390,11 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x19191b);
+scene.background=new THREE.Color(0x1f2427);
 const camera=new THREE.PerspectiveCamera(cfg.fov,1,.5,200);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x77726a,.64));
-const sun=new THREE.DirectionalLight(0xffe9c8,.52);
+scene.add(new THREE.HemisphereLight(0xfff4e0,0x6f7a80,.72));
+const sun=new THREE.DirectionalLight(0xffe2b0,.5);
 sun.position.set(-4.5,24,-6.5);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -407,37 +407,62 @@ let WALL_H=cfg.wallH;
 const DEPTH=1.6, FLOOR_H=.12+DEPTH;
 const floorGeo=new THREE.BoxGeometry(.96,FLOOR_H,.96);
 let wallGeo=new THREE.BoxGeometry(1,WALL_H+FLOOR_H,1);
-/* ---- textures: everything is drawn once on small canvases (opaque, baked) ---- */
+/* ---- hand-painted textures: every surface is painted once on a small canvas (opaque, baked) ---- */
 const mul=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const mkTex=(n,draw)=>{const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
-const rr=(x,a,b,w,h,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()};
-// a rounded stone slab: mortar edge, speckles, soft bevel (light top-left, dark bottom-right)
-const stoneTex=(base,edge,inset,seed)=>mkTex(128,(x,n)=>{const R=mul(seed);
-  x.fillStyle=edge;x.fillRect(0,0,n,n);rr(x,inset,inset,n-2*inset,n-2*inset,16);x.fillStyle=base;x.fill();x.save();x.clip();
-  for(let i=0;i<220;i++){x.globalAlpha=.04+R()*.07;x.fillStyle=R()<.5?'#3a2f25':'#ffffff';x.beginPath();x.arc(R()*n,R()*n,1+R()*4,0,7);x.fill()}
-  x.globalAlpha=1;const g=x.createLinearGradient(0,0,n,n);g.addColorStop(0,'rgba(255,255,255,.4)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(40,25,10,.28)');
-  x.strokeStyle=g;x.lineWidth=9;rr(x,inset+2,inset+2,n-2*inset-4,n-2*inset-4,15);x.stroke();x.restore()});
-// dungeon bricks: tiles seamlessly, every brick a slightly different grey
-const brickDraw=(base,mortar,seed,rows)=>(x,n)=>{const R=mul(seed),bh=n/rows,bw=n/(rows/2);x.fillStyle=mortar;x.fillRect(0,0,n,n);
-  for(let r=0;r<rows;r++)for(let c=-1;c<rows/2;c++){const a=c*bw+(r%2?bw/2:0),b=r*bh;rr(x,a+1.5,b+1.5,bw-3,bh-3,4);x.fillStyle=base;x.fill();
-    x.globalAlpha=R()*.16;x.fillStyle=R()<.5?'#000':'#fff';x.fill();x.globalAlpha=.22;x.fillStyle='#fff';x.fillRect(a+3,b+2,bw-6,2);x.fillStyle='#000';x.fillRect(a+3,b+bh-4,bw-6,2);x.globalAlpha=1}
-  for(let i=0;i<160;i++){x.globalAlpha=.05+R()*.06;x.fillStyle=R()<.6?'#000':'#fff';x.fillRect(R()*n,R()*n,1+R()*3,1+R()*3)}x.globalAlpha=1};
-const grain=(x,n,R,k)=>{for(let i=0;i<k;i++){const y=R()*n;x.globalAlpha=.06+R()*.12;x.strokeStyle=R()<.6?'#6b4220':'#f6d9a6';x.lineWidth=1+R()*2;
-  x.beginPath();x.moveTo(0,y);x.bezierCurveTo(n*.3,y+(R()-.5)*8,n*.7,y+(R()-.5)*8,n,y);x.stroke()}x.globalAlpha=1};
-const plankTex=rep=>{const t=mkTex(128,(x,n)=>{const R=mul(7);x.fillStyle='#74482a';x.fillRect(0,0,n,n);grain(x,n,R,70);
-  x.fillStyle='#4f3018';x.fillRect(0,n/2-1,n,3);x.fillRect(0,0,n,2);x.fillRect(n*.3,0,2,n/2);x.fillRect(n*.75,n/2,2,n/2)});
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,1);return t};
-const woodTex=mkTex(128,(x,n)=>{const R=mul(11);x.fillStyle='#a3683a';x.fillRect(0,0,n,n);grain(x,n,R,60);
-  x.fillStyle='#683f1e';[n/3,2*n/3].forEach(p=>x.fillRect(0,p-1,n,3));
-  x.strokeStyle='#5a3418';x.lineWidth=12;x.strokeRect(6,6,n-12,n-12);
-  [[16,16],[n-16,16],[16,n-16],[n-16,n-16]].forEach(([a,b])=>{x.fillStyle='#3b2a1c';x.beginPath();x.arc(a,b,5,0,7);x.fill();x.fillStyle='#d9c2a0';x.beginPath();x.arc(a-1.5,b-1.5,1.6,0,7);x.fill()})});
-const crateTex=mkTex(128,(x,n)=>{const R=mul(23);x.fillStyle='#b98850';x.fillRect(0,0,n,n);grain(x,n,R,50);
-  x.strokeStyle='#7f62c8';x.lineCap='round';x.lineWidth=13;x.beginPath();x.moveTo(14,14);x.lineTo(n-14,n-14);x.moveTo(n-14,14);x.lineTo(14,n-14);x.stroke();
-  x.lineWidth=18;x.strokeRect(9,9,n-18,n-18);x.strokeStyle='#a892e6';x.lineWidth=3;x.strokeRect(4,4,n-8,n-8)});
-const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#9b9892','#5e5c59',3,3),roughness:.9});
-const floorMat2=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#8c8984','#555350',3,5),roughness:.9});
-const wallMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(128,brickDraw('#5a5a5f','#2c2c30',9,4)),roughness:.95});
-const topMat=new THREE.MeshStandardMaterial({color:0x2b2b2f,roughness:1});
+const hx=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16));
+const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'};
+// an organic rounded rectangle: the outline wobbles a little, like a hand-cut stone or plank
+const blob=(x,a,b,w,h,r,R,j)=>{const P=[[a+r,b],[a+w/2,b],[a+w-r,b],[a+w,b+r],[a+w,b+h/2],[a+w,b+h-r],[a+w-r,b+h],[a+w/2,b+h],[a+r,b+h],[a,b+h-r],[a,b+h/2],[a,b+r]].map(p=>[p[0]+(R()-.5)*j,p[1]+(R()-.5)*j]);
+  return ()=>{const L=P.length,m=i=>[(P[i%L][0]+P[(i+1)%L][0])/2,(P[i%L][1]+P[(i+1)%L][1])/2];x.beginPath();let s=m(0);x.moveTo(s[0],s[1]);for(let i=1;i<=L;i++){const q=m(i);x.quadraticCurveTo(P[i%L][0],P[i%L][1],q[0],q[1])}x.closePath()}};
+// paint inside a shape: flat base, soft colour blotches, brush strokes, then a painted bevel (light from the top-left)
+const paint=(x,R,path,base,o)=>{o=o||{};x.save();path();x.fillStyle=base;x.fill();x.clip();const n=x.canvas.width;
+  (o.blot||[]).forEach(([c,k,al,rad])=>{for(let i=0;i<k;i++){const cx=R()*n,cy=R()*n,r=rad*(.6+R()*.8),g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=al;x.fillStyle=g;x.fillRect(cx-r,cy-r,2*r,2*r)}});
+  x.lineCap='round';const ang=o.ang||0;
+  for(let i=0;i<(o.strokes||0);i++){const cx=R()*n,cy=R()*n,l=10+R()*34,a=ang+(R()-.5)*(o.spread==null?.9:o.spread);x.globalAlpha=.05+R()*.09;x.strokeStyle=R()<.5?(o.dark||'#000'):(o.light||'#fff');x.lineWidth=2+R()*6;
+    x.beginPath();x.moveTo(cx-Math.cos(a)*l/2,cy-Math.sin(a)*l/2);x.quadraticCurveTo(cx+(R()-.5)*6,cy+(R()-.5)*6,cx+Math.cos(a)*l/2,cy+Math.sin(a)*l/2);x.stroke()}
+  if(o.inside)o.inside();
+  const bw=o.bevel==null?7:o.bevel;if(bw){x.lineJoin='round';x.lineWidth=bw;
+    x.globalAlpha=o.hiA||.5;x.strokeStyle=o.hi||'#fff';x.save();x.translate(bw*.45,bw*.45);path();x.stroke();x.restore();
+    x.globalAlpha=o.shA||.5;x.strokeStyle=o.sh||'#000';x.save();x.translate(-bw*.45,-bw*.45);path();x.stroke();x.restore()}
+  x.globalAlpha=1;x.restore()};
+// details
+const crack=(x,R,sx,sy,len,col,hi)=>{const pts=[[sx,sy]];let a=R()*6.28;for(let i=0;i<len;i++){a+=(R()-.5)*1.3;const p=pts[pts.length-1];pts.push([p[0]+Math.cos(a)*(5+R()*8),p[1]+Math.sin(a)*(5+R()*8)])}
+  [[hi,1.2,1.2,.5],[col,0,0,.75]].forEach(([c,dx,dy,al])=>{x.globalAlpha=al;x.strokeStyle=c;x.lineWidth=1.6;x.lineCap='round';x.beginPath();pts.forEach((p,i)=>x[i?'lineTo':'moveTo'](p[0]+dx,p[1]+dy));x.stroke()});x.globalAlpha=1};
+const chisel=(x,R,k,col,hi)=>{const n=x.canvas.width;for(let i=0;i<k;i++){const cx=R()*n,cy=R()*n,l=3+R()*5,a=-.8+(R()-.5)*.5;[[hi,1,1,.35],[col,0,0,.4]].forEach(([c,dx,dy,al])=>{x.globalAlpha=al;x.strokeStyle=c;x.lineWidth=1.5;x.beginPath();x.moveTo(cx+dx,cy+dy);x.lineTo(cx+dx+Math.cos(a)*l,cy+dy+Math.sin(a)*l);x.stroke()})}x.globalAlpha=1};
+const moss=(x,R,cx,cy,spread,k)=>{const G=['#3f6b34','#5c8a3c','#7da646','#2f5630'];for(let i=0;i<k;i++){const a=R()*6.28,d=R()*R()*spread,r=2+R()*5;x.globalAlpha=.85;x.fillStyle=G[Math.floor(R()*4)];x.beginPath();x.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d*.6,r,0,7);x.fill()}x.globalAlpha=1};
+const rivet=(x,a,b,r,c,hi)=>{x.fillStyle='rgba(0,0,0,.45)';x.beginPath();x.arc(a+1.5,b+1.5,r,0,7);x.fill();x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill();x.fillStyle=hi;x.beginPath();x.arc(a-r*.3,b-r*.3,r*.4,0,7);x.fill()};
+const T={};
+// floor: one warm sandstone flagstone per tile
+T.floor=(seed,base,tone)=>(x,n)=>{const R=mul(seed);x.fillStyle='#4a3b2e';x.fillRect(0,0,n,n);
+  paint(x,R,blob(x,5,5,n-10,n-10,22,R,7),base,{blot:[[tone,5,.35,70],['#e9d2a4',4,.3,60],['#8a7f8f',3,.22,60]],strokes:70,ang:.5,dark:'#6b5335',light:'#fff0cf',
+    inside:()=>{chisel(x,R,26,'#6b5335','#fff3d8');if(R()<.7)crack(x,R,30+R()*190,30+R()*190,5,'#5a452f','#f3dfb8')},hi:'#fff3d8',sh:'#4a3826',bevel:9})};
+// wall sides: chunky grey-green blocks with moss in the joints (tiles left-right)
+T.wall=(x,n)=>{const R=mul(17),rows=3,bh=n/rows;x.fillStyle='#262b27';x.fillRect(0,0,n,n);
+  for(let r=0;r<rows;r++)for(let c=-1;c<2;c++){const bw=n/2,a=c*bw+(r%2?bw/2:0),b=r*bh,S=mul(100+r*7+((c+2)%2)),col=mix('#7f8a78','#a3a58c',S());
+    [0,n].forEach(dx=>{if(a+dx>n||a+dx+bw<0)return;const Q=mul(200+r*7+((c+2)%2));paint(x,Q,blob(x,a+dx+3,b+3,bw-6,bh-6,12,Q,5),col,{blot:[['#c9c7a2',3,.3,40],['#5d6a66',3,.3,40]],strokes:22,ang:0,spread:.5,dark:'#3f4a44',light:'#e8e6c4',hi:'#eeeccb',sh:'#2a322d',bevel:7,inside:()=>chisel(x,Q,6,'#3f4a44','#eeeccb')})})}
+  for(let i=0;i<7;i++)moss(x,R,R()*n,(1+Math.floor(R()*rows))*bh%n||n,26,16);};
+// ceiling: plain dark slate, only a few soft strokes (tiles in every direction)
+T.top=(x,n)=>{const R=mul(5);x.fillStyle='#262c30';x.fillRect(0,0,n,n);for(let i=0;i<26;i++){const cx=R()*n,cy=R()*n,r=30+R()*50;[-n,0,n].forEach(dx=>[-n,0,n].forEach(dy=>{const g=x.createRadialGradient(cx+dx,cy+dy,0,cx+dx,cy+dy,r);g.addColorStop(0,i%2?'rgba(64,74,80,.13)':'rgba(18,22,26,.2)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(cx+dx-r,cy+dy-r,2*r,2*r)}))}};
+// wood: planks with painted grain; dir 0 = planks run left-right
+const planks=(x,n,R,k,base,o)=>{o=o||{};x.fillStyle=o.gap||'#2e1c10';x.fillRect(0,0,n,n);const ph=n/k;
+  for(let i=0;i<k;i++){const Q=mul(300+i*13+(o.seed||0)),col=mix(base,o.alt||'#000',Q()*.22);paint(x,Q,blob(x,o.pad||2,i*ph+2,n-2*(o.pad||2),ph-4,6,Q,3),col,{blot:[[o.warm||'#e0a15a',3,.3,50]],strokes:34,ang:0,spread:.12,dark:o.dark||'#4a2a12',light:o.lightc||'#f4c98a',hi:o.lightc||'#f4c98a',sh:'#2e1c10',bevel:5,hiA:.45,
+    inside:()=>{if(Q()<.6){const kx=30+Q()*(n-60),ky=i*ph+ph/2;x.globalAlpha=.55;x.strokeStyle=o.dark||'#4a2a12';x.lineWidth=2;[7,4].forEach(r=>{x.beginPath();x.ellipse(kx,ky,r*1.6,r,0,0,7);x.stroke()})}}})}};
+const band=(x,a,b,w,h,R)=>{paint(x,R,blob(x,a,b,w,h,5,R,2),'#4a505a',{blot:[['#7c8794',3,.4,40]],strokes:10,ang:0,spread:.3,dark:'#1f242b',light:'#aeb9c6',hi:'#c3cedb',sh:'#14181d',bevel:5})};
+T.door=(x,n)=>{const R=mul(61);planks(x,n,R,4,'#9a5a2c',{alt:'#5a2f14'});band(x,0,26,n,34,R);band(x,0,n-60,n,34,R);[30,n/2,n-30].forEach(a=>{rivet(x,a,43,7,'#8d98a6','#e6eef6');rivet(x,a,n-43,7,'#8d98a6','#e6eef6')})};
+T.plate=(x,n)=>{const R=mul(67);planks(x,n,R,3,'#a86a34',{alt:'#5a2f14'});x.lineWidth=18;x.strokeStyle='#5a3418';x.strokeRect(9,9,n-18,n-18);x.lineWidth=3;x.strokeStyle='#d99a55';x.strokeRect(3,3,n-6,n-6);
+  x.fillStyle='rgba(0,0,0,.4)';x.beginPath();x.arc(n/2+4,n/2+4,54,0,7);x.fill();const g=x.createRadialGradient(n/2-18,n/2-18,6,n/2,n/2,56);g.addColorStop(0,'#ffe9a0');g.addColorStop(.5,'#d9a83a');g.addColorStop(1,'#8a6218');x.fillStyle=g;x.beginPath();x.arc(n/2,n/2,52,0,7);x.fill();
+  x.lineWidth=4;x.strokeStyle='#6e4c10';x.beginPath();x.arc(n/2,n/2,36,0,7);x.stroke();[[20,20],[n-20,20],[20,n-20],[n-20,n-20]].forEach(([a,b])=>rivet(x,a,b,6,'#3b2a1c','#d9c2a0'))};
+T.raft=(x,n)=>{const R=mul(71);planks(x,n,R,4,'#b98850',{alt:'#6b4522',seed:9});[[40,0],[n-74,0]].forEach(([a])=>{const Q=mul(a+5);paint(x,Q,blob(x,a,4,34,n-8,6,Q,3),'#8a5a2e',{strokes:16,ang:1.57,spread:.12,dark:'#4a2a12',light:'#f4c98a',hi:'#f4c98a',sh:'#2e1c10',bevel:5});[36,n-36].forEach(b=>rivet(x,a+17,b,6,'#3b2a1c','#d9c2a0'))})};
+T.crate=(x,n)=>{const R=mul(83);planks(x,n,R,4,'#c2925a',{alt:'#7a5228',seed:21});
+  x.lineCap='round';[[26,26,n-26,n-26],[n-26,26,26,n-26]].forEach(([a,b,c,d])=>{x.strokeStyle='#3d2a66';x.lineWidth=30;x.beginPath();x.moveTo(a+3,b+3);x.lineTo(c+3,d+3);x.stroke();x.strokeStyle='#7d5fc4';x.lineWidth=26;x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke();x.strokeStyle='#b9a2f0';x.lineWidth=3;x.beginPath();x.moveTo(a-8,b-2);x.lineTo(c-8,d-2);x.stroke()});
+  x.lineJoin='round';x.strokeStyle='#3d2a66';x.lineWidth=30;x.strokeRect(17,17,n-30,n-30);x.strokeStyle='#7d5fc4';x.lineWidth=26;x.strokeRect(14,14,n-28,n-28);x.strokeStyle='#b9a2f0';x.lineWidth=3;x.strokeRect(4,4,n-8,n-8);
+  [[16,16],[n-16,16],[16,n-16],[n-16,n-16]].forEach(([a,b])=>rivet(x,a,b,7,'#d9a83a','#fff3c0'))};
+const mkTex=(draw,rx,ry)=>{const c=document.createElement('canvas');c.width=c.height=256;draw(c.getContext('2d'),256);const t=new THREE.CanvasTexture(c);t.anisotropy=4;if(rx){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry)}return t};
+const floorTex=mkTex(T.floor(3,'#c9b08a','#b0916a'));
+const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:floorTex,roughness:.9});
+const floorMat2=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(T.floor(8,'#bda685','#a58a68')),roughness:.9});
+const wallTex=mkTex(T.wall,1,1), wallMat=new THREE.MeshStandardMaterial({color:0xffffff,map:wallTex,roughness:.95});
+const topMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(T.top),roughness:1});
 const wallMats=[wallMat,wallMat,topMat,wallMat,wallMat,wallMat];
 const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
 const mkBallTex=(col,hi)=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
@@ -449,17 +474,17 @@ const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex.red,rou
 // the board pivots around its centre, like a wooden labyrinth
 const board=new THREE.Group();scene.add(board);
 let world=new THREE.Group();board.add(world);
-const pitMat=new THREE.MeshStandardMaterial({color:0x050506,roughness:1});
+const pitMat=new THREE.MeshStandardMaterial({color:0x0a0d10,roughness:1});
 const holeMat=new THREE.MeshBasicMaterial({color:0x050506}), finishMat=new THREE.MeshBasicMaterial({color:0x5fbf4a}), startMat=new THREE.MeshBasicMaterial({color:0xe2552d});
-const doorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:woodTex,roughness:.75});
+const doorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(T.door),roughness:.75}), plateTex=mkTex(T.plate);
 const fieldMat=new THREE.MeshBasicMaterial({color:0x3f8fe0}), puddleMat=new THREE.MeshBasicMaterial({color:0x3f8fe0});
-const blockMat=new THREE.MeshStandardMaterial({color:0xffffff,map:crateTex,roughness:.7}), socketMat=new THREE.MeshBasicMaterial({color:0x8f73dc});
-const trackMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#a99ad8','#7460b8',3,13),roughness:.9});
+const blockMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(T.crate),roughness:.7}), socketMat=new THREE.MeshBasicMaterial({color:0x8f73dc});
+const trackMat=new THREE.MeshStandardMaterial({color:0xc9b6ff,map:floorTex,roughness:.9});
 const starMat=new THREE.MeshStandardMaterial({color:0xf2c230,emissive:0x6a4c00,roughness:.3});
 const rimMat=new THREE.MeshBasicMaterial({color:0xc9781a}), shineMat=new THREE.MeshBasicMaterial({color:0xb5dcff});
 const starGeo=(()=>{const sh=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.13:.3,a=i/10*Math.PI*2-Math.PI/2;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
   sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:2});g.rotateX(-Math.PI/2);return g})();
-const platMat=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(1),roughness:.7}), gripMat=new THREE.MeshStandardMaterial({color:0xf1dfb5,roughness:.6});
+const platMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(T.raft),roughness:.7}), gripMat=new THREE.MeshStandardMaterial({color:0xf1dfb5,roughness:.6});
 const gripGeo=new THREE.CylinderGeometry(.2,.2,.04,24);
 /* ---- little bursts of chunky confetti (opaque cubes that shrink away) ---- */
 const parts=[],partGeo=new THREE.BoxGeometry(.11,.11,.11);
@@ -494,12 +519,13 @@ function build(){
     list.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-FLOOR_H/2,y-oz);im.setMatrixAt(i,m);const v=.9+hash(x,y)*.1;im.setColorAt(i,tint.setRGB(v,v,v))});
     im.castShadow=true;im.receiveShadow=true;world.add(im);
   });
+  wallTex.repeat.set(1,WALL_H+FLOOR_H);wallTex.offset.y=1-((WALL_H+FLOOR_H)%1);
   const wm=new THREE.InstancedMesh(wallGeo,wallMats,walls.length);
   walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,(WALL_H-FLOOR_H)/2,y-oz);wm.setMatrixAt(i,m)});
   // the ceiling carries on past the board in every direction, so the dungeon is cut into one dark slab
   const EX=18;
   [[0,-(ROWS/2+EX/2),COLS+2*EX,EX],[0,ROWS/2+EX/2,COLS+2*EX,EX],[-(COLS/2+EX/2),0,EX,ROWS],[COLS/2+EX/2,0,EX,ROWS]].forEach(([x,z,w,d])=>{
-    const r=new THREE.Mesh(new THREE.BoxGeometry(w,.4,d),topMat);r.position.set(x,WALL_H-.2,z);r.receiveShadow=true;world.add(r)});
+    const r=new THREE.Mesh(new THREE.BoxGeometry(w,.4,d),new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(T.top,w,d),roughness:1}));r.position.set(x,WALL_H-.2,z);r.receiveShadow=true;world.add(r)});
   wm.castShadow=true;wm.receiveShadow=true;world.add(wm);
   // one dark plate far below everything: the bottom of the shafts and of the gaps between tiles
   const bottom=new THREE.Mesh(new THREE.BoxGeometry(COLS,.02,ROWS),pitMat);
@@ -514,7 +540,7 @@ function build(){
     const rim=new THREE.Mesh(starGeo,rimMat);rim.scale.set(1.3,1,1.3);rim.position.y=-.05;st.mesh.add(rim);
     if(st.got)st.mesh.scale.setScalar(0.001);world.add(st.mesh)});
   // wooden plates and doors
-  LV.plates.forEach(p=>{p.mesh=new THREE.Mesh(new THREE.BoxGeometry(.66,.07,.66),new THREE.MeshStandardMaterial({color:p.pressed?0x9a8a78:0xffffff,map:woodTex,roughness:.75}));
+  LV.plates.forEach(p=>{p.mesh=new THREE.Mesh(new THREE.BoxGeometry(.72,.07,.72),new THREE.MeshStandardMaterial({color:p.pressed?0x9a8a78:0xffffff,map:plateTex,roughness:.6}));
     p.mesh.position.set(p.x-ox,p.pressed?-.025:.035,p.y-oz);p.mesh.receiveShadow=true;world.add(p.mesh)});
   LV.doors.forEach(d=>{d.mesh=new THREE.Mesh(new THREE.BoxGeometry(.98,WALL_H,.98),doorMat);
     d.mesh.position.set(d.x-ox,d.open?-WALL_H/2+.012:WALL_H/2,d.y-oz);d.mesh.castShadow=true;d.mesh.receiveShadow=true;world.add(d.mesh)});
