@@ -52,7 +52,7 @@ button{font-family:inherit;cursor:pointer;padding:0}
 #ok:disabled{color:#c2401f}
 #ok.hl{border-color:#fff6e0}
 /* testing: the red lamp at the top right skips the walk */
-#skip{left:81%;top:7.47%;width:9.5%;aspect-ratio:1;border:0;border-radius:50%;background:none}
+#skip{left:77.5%;top:6.2%;width:16.5%;aspect-ratio:1;border:0;border-radius:50%;background:none}
 #okhint{left:58%;width:34%;top:82.5%;text-align:center}
 </style>
 </head>
@@ -181,7 +181,7 @@ async function start(){
   try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){if(await DeviceOrientationEvent.requestPermission()!=='granted')usePointer=true}}catch(e){usePointer=true}
   try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cam.srcObject=s;await cam.play();camOK=true}
   catch(e){camOK=false}
-  phase=leftToday()?'gps':'done';pick();
+  phase=skipWant?'near':leftToday()?'gps':'done';pick();
   if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{gpsErr=e.message||'no location'},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});else gpsErr='no location here';
   setTimeout(()=>{if(!gotO)usePointer=true},700);
 }
@@ -209,14 +209,23 @@ $('ok').addEventListener('click',()=>{
   else if(phase==='found'||phase==='escaped'){next();beep(520,.1,.18)}
 });
 // testing: skip the walk (or the wait for GPS) and go straight to the STOP screen
-$('skip').addEventListener('click',()=>{if(phase==='gps'||phase==='walk'){phase='near';[880,880,1175].forEach((f,i)=>setTimeout(()=>beep(f,.18,.25),i*160))}});
+// It works from any screen but the hunt itself, also before OK was ever pressed (it then asks for the permissions first)
+// and also when today's three searches are spent, so testing is not held up by the daily limit.
+let skipWant=false;
+$('skip').addEventListener('click',()=>{
+  if(phase==='search'||phase==='near')return;
+  dexOpen=false;
+  if(phase==='off'){skipWant=true;start();return}
+  if(phase!=='gps'&&phase!=='walk')pick();
+  phase='near';[880,880,1175].forEach((f,i)=>setTimeout(()=>beep(f,.18,.25),i*160));
+});
 $('book').addEventListener('click',()=>{if(dexOpen)dexOpen=false;else if(phase!=='search')openDex();beep(380,.08,.15)});
 let uiKey='';
 function ui(t){
   const [lab,can]=okNow(),n=leftToday();
   let l='';
   if(dexOpen)l=n+' left today';
-  else if(phase==='off')l='ready';
+  else if(phase==='off')l='ready · v5';
   else if(phase==='gps')l=me?'GPS ±'+Math.round(acc)+' m':'no GPS yet';
   else if(phase==='walk')l='GPS ±'+Math.round(acc)+' m';
   else if(phase==='near'&&me&&spot)l=Math.max(1,Math.round(toSpot().d))+' m away';
