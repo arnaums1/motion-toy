@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Motion toy · creature finder</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1c1d20;color:#f2f2f2;font:16px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+#cv{position:fixed;inset:0;width:100%;height:100%}
+#word{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 24px);text-align:center;font-weight:800;font-size:34px;pointer-events:none;text-shadow:0 2px 0 #000}
+#sub{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 20px);text-align:center;font-size:14px;padding:0 20px;pointer-events:none;text-shadow:0 1px 0 #000}
+#go{position:fixed;inset:0;background:#0e0e0e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:5}
+#go p{color:#8a8a8a;max-width:30em;margin:0}
+button{font:600 18px system-ui;background:#e4002b;color:#fff;border:0;border-radius:10px;padding:16px 28px;min-height:44px}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="cv"></canvas>
+<div id="word"></div>
+<div id="sub"></div>
+<div id="go">
+  <h1 style="margin:0;font-size:26px">Creature finder</h1>
+  <p>A creature is hiding somewhere around you. Turn until it gets hot, then look for it through the camera.</p>
+  <p>On iPhone, tap Allow for motion and for the camera.</p>
+  <button id="start">Start</button>
+  <p id="err"></p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id), D=Math.PI/180;
+const cv=$('cv'),cx=cv.getContext('2d'),cam=$('cam');
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener('resize',resize);resize();
+
+/* ---------- where the phone points ---------- */
+// X = phone's right, Y = phone's top, Z = out of the screen, all in room coordinates. The back camera looks along -Z.
+let X=[1,0,0],Y=[0,0,1],Z=[0,-1,0],gotO=false,usePointer=false,camOK=false;
+addEventListener('deviceorientation',e=>{
+  if(e.beta==null)return;gotO=true;
+  const a=(e.alpha||0)*D,b=e.beta*D,g=(e.gamma||0)*D,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  X=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG];Y=[-cB*sA,cA*cB,sB];Z=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG];
+});
+// no sensors (a computer): the mouse turns the view
+addEventListener('pointermove',e=>{
+  if(!usePointer)return;
+  const yaw=(e.clientX/W-.5)*360*D,p=(.5-e.clientY/H)*120*D,f=[Math.sin(yaw)*Math.cos(p),Math.cos(yaw)*Math.cos(p),Math.sin(p)];
+  Z=f.map(v=>-v);X=[Math.cos(yaw),-Math.sin(yaw),0];Y=[Z[1]*X[2]-Z[2]*X[1],Z[2]*X[0]-Z[0]*X[2],Z[0]*X[1]-Z[1]*X[0]];
+});
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+
+/* ---------- sound ---------- */
+let AC=null;
+function beep(f,d,v){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03)}catch(e){}}
+
+/* ---------- the game ---------- */
+const HOT=32,COOL=58,CATCH=7;        // degrees: camera opens, camera closes again, close enough to catch
+let C=[0,1,0],phase='off',hold=0,nextBeep=0,found=0,t0=0;
+function hide(){
+  // somewhere away from where the phone points now: at least a quarter turn, a little below to well above eye level
+  const f=Z.map(v=>-v),yaw=Math.atan2(f[0],f[1])+(90+Math.random()*180)*D,el=(-5+Math.random()*35)*D;
+  C=[Math.sin(yaw)*Math.cos(el),Math.cos(yaw)*Math.cos(el),Math.sin(el)];phase='cold';hold=0;
+}
+async function start(){
+  $('start').disabled=true;
+  try{AC=new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){if(await DeviceOrientationEvent.requestPermission()!=='granted')usePointer=true}}catch(e){usePointer=true}
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cam.srcObject=s;await cam.play();camOK=true}
+  catch(e){camOK=false}
+  $('go').style.display='none';
+  setTimeout(()=>{if(!gotO)usePointer=true;hide()},700);
+}
+$('start').addEventListener('click',start);
+cv.addEventListener('pointerdown',()=>{if(phase==='found')hide()});
+
+function creature(x,y,s,t){        // gray placeholder, drawn solid
+  const bob=Math.sin(t*3)*s*.06;y+=bob;
+  cx.fillStyle='#2b2d31';cx.beginPath();cx.ellipse(x,y+s*.62,s*.5,s*.12,0,0,7);cx.fill();
+  cx.fillStyle='#8d9198';cx.beginPath();cx.ellipse(x,y,s*.55,s*.6,0,0,7);cx.fill();
+  cx.beginPath();cx.moveTo(x-s*.45,y-s*.3);cx.lineTo(x-s*.5,y-s*.85);cx.lineTo(x-s*.15,y-s*.5);cx.fill();
+  cx.beginPath();cx.moveTo(x+s*.45,y-s*.3);cx.lineTo(x+s*.5,y-s*.85);cx.lineTo(x+s*.15,y-s*.5);cx.fill();
+  const blink=(t%3.2)<.12?.15:1;
+  cx.fillStyle='#fff';[-1,1].forEach(k=>{cx.beginPath();cx.ellipse(x+k*s*.2,y-s*.08,s*.13,s*.16*blink,0,0,7);cx.fill()});
+  cx.fillStyle='#1c1d20';[-1,1].forEach(k=>{cx.beginPath();cx.ellipse(x+k*s*.2,y-s*.06,s*.06,s*.08*blink,0,0,7);cx.fill()});
+  cx.strokeStyle='#1c1d20';cx.lineWidth=s*.05;cx.lineCap='round';cx.beginPath();cx.arc(x,y+s*.18,s*.14,.2,Math.PI-.2);cx.stroke();
+}
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+  if(phase!=='off'){
+    const ang=Math.acos(Math.max(-1,Math.min(1,-dot(C,Z))))/D, heat=1-ang/180;   // angle between the camera and the creature
+    if(phase==='cold'&&ang<HOT)phase='hot';
+    if(phase==='hot'&&ang>COOL)phase='cold';
+    const showCam=phase!=='cold';
+    cam.style.display=showCam&&camOK?'block':'none';
+    if(phase==='cold'){
+      // the whole screen is the thermometer: blue far away, red when close
+      cx.fillStyle=`hsl(${Math.round(225*(1-Math.pow(heat,1.5)))},75%,${Math.round(28+heat*20)}%)`;cx.fillRect(0,0,W,H);
+      const gap=1.3-1.15*Math.pow(heat,2),pulse=Math.max(0,1-(t-t0)/gap);
+      cx.fillStyle='#f2f2f2';cx.beginPath();cx.arc(W/2,H/2,40+heat*60+pulse*26,0,7);cx.fill();
+      if(t>nextBeep){nextBeep=t+gap;t0=t;beep(300+heat*700,.09,.2)}
+      $('word').textContent=heat<.35?'Freezing':heat<.55?'Cold':heat<.72?'Warm':'Hot';
+      $('sub').textContent=usePointer?'No motion sensor here: move the mouse to look around.':'Turn around slowly. Look up and down too.';
+    }else{
+      if(!camOK){cx.fillStyle='#3a3d42';cx.fillRect(0,0,W,H)}
+      // where the creature lands on the screen: its direction seen from the phone, through a ~67 degree tall lens
+      const v=[dot(C,X),dot(C,Y),dot(C,Z)],fpx=(H/2)/Math.tan(33.5*D);
+      if(v[2]<0){const sx=W/2+v[0]/-v[2]*fpx,sy=H/2-v[1]/-v[2]*fpx;creature(sx,sy,phase==='found'?150:110,t)}
+      if(phase==='hot'){
+        hold=ang<CATCH?hold+dt:Math.max(0,hold-dt*2);
+        cx.lineWidth=6;cx.strokeStyle='#f2f2f2';cx.beginPath();cx.arc(W/2,H/2,62,0,7);cx.stroke();
+        cx.strokeStyle='#2ecc71';cx.beginPath();cx.arc(W/2,H/2,62,-Math.PI/2,-Math.PI/2+Math.min(1,hold/1.2)*Math.PI*2);cx.stroke();
+        if(hold>=1.2){phase='found';found++;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,.2),i*110))}
+        $('word').textContent='It is near';$('sub').textContent='Find it and hold it inside the ring.';
+      }else{$('word').textContent='Found '+found;$('sub').textContent='Tap to hide another one.'}
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
