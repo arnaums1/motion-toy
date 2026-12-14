@@ -18,6 +18,8 @@ html,body{margin:0;height:100%;background:#1c1d20;color:var(--ink);font:15px/1.4
 button{font:600 14px system-ui;background:#2b2d31;color:var(--ink);border:0;border-radius:10px;padding:10px 14px;min-height:44px}
 button:active{background:#3a3d42}
 #tiltdot{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:56px;height:56px;border-radius:50%;background:#2b2d31;pointer-events:none}
+#stars{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;gap:6px;font-size:30px;line-height:1;pointer-events:none}
+#stars span{color:#4a4d52}#stars span.on{color:#ffd23f}
 #tiltdot i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--red);left:21px;top:21px}
 #go{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:20}
 #go button{background:var(--red);color:#fff;font-size:18px;padding:16px 28px}
@@ -40,6 +42,7 @@ button:active{background:#3a3d42}
 <div id="view"></div>
 <div id="hud"><b>Dungeon tilt</b><button id="recenter">Recenter</button><button id="newmap">New map</button><button id="opentune">Tune</button><button id="opensens">Sensors</button></div>
 <div id="tiltdot"><i id="tdi"></i></div>
+<div id="stars" aria-label="Stars collected"></div>
 
 <!-- Tune sheet -->
 <style>
@@ -269,13 +272,13 @@ function gen(){
     rooms=best.rs;
     spawn=rooms[0];
     decorate();
-    if(LV.plats.length&&LV.doors.length)break;
+    if(LV.gates>=2&&LV.stars.length===3)break;
   }
 }
 
 /* ---------- level features: plate + door, shaft + platform, trap pits, finish ---------- */
 // map codes: 0 floor, 1 wall, 2 shaft (pit)
-let LV={plates:[],doors:[],plats:[],finish:null,cross:null};
+let LV={plates:[],doors:[],plats:[],fields:[],puddles:[],blocks:[],stars:[],finish:null,color:'red',gates:0};
 const NB=[[1,0],[-1,0],[0,1],[0,-1]];
 const inb=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS;
 function bfs(sx,sy,pass){
@@ -285,61 +288,93 @@ function bfs(sx,sy,pass){
   return {d,par,q};
 }
 function decorate(){
-  LV={plates:[],doors:[],plats:[],finish:null,cross:null};
-  const sx=spawn.cx,sy=spawn.cy, shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
-  let cross=null;
-  // where the ball can go: floor, plus the shaft tile a platform can bridge; optionally one blocked cell
-  const walk=block=>bfs(sx,sy,(x,y)=>(map[y][x]===0||(cross&&x===cross.x&&y===cross.y))&&!(block&&x===block.x&&y===block.y));
-  const r0=walk(null), f=r0.q[r0.q.length-1];
+  LV={plates:[],doors:[],plats:[],fields:[],puddles:[],blocks:[],stars:[],finish:null,color:'red',gates:0};
+  const sx=spawn.cx,sy=spawn.cy,K=(x,y)=>x+y*COLS;
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+  const gateCells=new Set();   // shaft tiles that a platform or a block will make walkable
+  // where the ball can get to once every gate is solved, optionally with some cells blocked
+  const walk=blocked=>bfs(sx,sy,(x,y)=>(map[y][x]===0||gateCells.has(K(x,y)))&&!(blocked&&blocked.has(K(x,y))));
+  let r0=walk(null), f=r0.q[r0.q.length-1];
   LV.finish={x:f[0],y:f[1]};
-  const path=[];for(let c=f;c;c=r0.par[c[0]+c[1]*COLS])path.unshift(c);
-  const onPath=new Set(path.map(c=>c[0]+c[1]*COLS));
+  const path=[];for(let c=f;c;c=r0.par[K(c[0],c[1])])path.unshift(c);
+  const onPath=new Set(path.map(c=>K(c[0],c[1])));
+  const used=new Set([K(sx,sy),K(f[0],f[1])]);
+  // one trap pit off the route
+  for(const [x,y] of shuffle(r0.q.slice())){
+    if(onPath.has(K(x,y))||r0.d[y][x]<2)continue;
+    map[y][x]=2;break;
+  }
   const deg=(x,y)=>NB.filter(([a,b])=>inb(x+a,y+b)&&map[y+b][x+a]===0).length;
+  const isBridge=c=>walk(new Set([K(c.x,c.y)])).d[f[1]][f[0]]<0;
   const cand=[];
   for(let i=2;i<path.length-2;i++){const [x,y]=path[i],[px,py]=path[i-1],[nx,ny]=path[i+1];
     if(deg(x,y)===2&&nx-x===x-px&&ny-y===y-py)cand.push({x,y,i,dx:nx-x,dy:ny-y})}
-  shuffle(cand);
-  const isBridge=c=>walk(c).d[f[1]][f[0]]<0;
-  // shaft across a corridor, cut into the walls on either side, with a platform parked off the path
-  for(const c of cand){
-    if(!isBridge(c))continue;
-    const px=c.dy?1:0, py=c.dx?1:0;
-    const ext=sg=>{const out=[];for(let k=1;k<=2;k++){const X=c.x+px*sg*k,Y=c.y+py*sg*k;
-      if(!(X>=1&&Y>=1&&X<COLS-1&&Y<ROWS-1)||map[Y][X]!==1)break;
-      if(NB.some(([a,b])=>{const U=X+a,V=Y+b;return inb(U,V)&&map[V][U]===0&&!(U===c.x&&V===c.y)}))break;
-      out.push([X,Y])}return out};
-    const A=ext(1),Bm=ext(-1); if(A.length+Bm.length<1)continue;
-    const a=A.slice(0,ri(1,2)), b=Bm.slice(0,1).reverse();
-    const cells=[...b,[c.x,c.y],...a].map(([x,y])=>({x,y}));
-    cells.forEach(k=>map[k.y][k.x]=2);
-    const i=a.length?cells.length-1:0;
-    LV.plats.push({cells,i,p:i}); cross=LV.cross=c; break;
-  }
-  // door on a tile the path must cross; its plate somewhere reachable before it, off the path if possible
-  for(const c of cand){
-    if(c===cross||(cross&&Math.abs(c.i-cross.i)<2)||!isBridge(c))continue;
-    const R=walk(c);
-    const ok=([x,y])=>map[y][x]===0&&R.d[y][x]>=2&&!(x===f[0]&&y===f[1]);
-    let P=R.q.filter(k=>ok(k)&&!onPath.has(k[0]+k[1]*COLS));
+  // a free floor tile the ball can reach before a gate, off the route if possible
+  const pickItem=R=>{
+    const ok=([x,y])=>map[y][x]===0&&!used.has(K(x,y));
+    let P=R.q.filter(k=>ok(k)&&!onPath.has(K(k[0],k[1])));
     if(!P.length)P=R.q.filter(ok);
-    if(!P.length)continue;
+    if(!P.length)return null;
     P.sort((u,v)=>R.d[v[1]][v[0]]-R.d[u[1]][u[0]]);
-    const pl=P[ri(0,Math.min(2,P.length-1))];
-    LV.doors.push({x:c.x,y:c.y,open:false}); LV.plates.push({x:pl[0],y:pl[1],pressed:false}); break;
+    const p=P[ri(0,Math.min(2,P.length-1))];used.add(K(p[0],p[1]));return p;
+  };
+  const make={
+    // shaft across the corridor with a platform parked in the wall part
+    trench(c){
+      const px=c.dy?1:0, py=c.dx?1:0;
+      const ext=sg=>{const out=[];for(let k=1;k<=2;k++){const X=c.x+px*sg*k,Y=c.y+py*sg*k;
+        if(!(X>=1&&Y>=1&&X<COLS-1&&Y<ROWS-1)||map[Y][X]!==1)break;
+        if(NB.some(([a,b])=>{const U=X+a,V=Y+b;return inb(U,V)&&map[V][U]!==1&&!(U===c.x&&V===c.y)}))break;
+        out.push([X,Y])}return out};
+      const A=ext(1),Bm=ext(-1); if(A.length+Bm.length<1)return false;
+      const a=A.slice(0,ri(1,2)), b=Bm.slice(0,1).reverse();
+      const cells=[...b,[c.x,c.y],...a].map(([x,y])=>({x,y}));
+      cells.forEach(k=>map[k.y][k.x]=2);
+      const i=a.length?cells.length-1:0;
+      LV.plats.push({cells,i,p:i}); gateCells.add(K(c.x,c.y)); return true;
+    },
+    // a socket (hole) in the corridor and a block one or two tiles before it
+    block(c,lastI){
+      for(const k of shuffle([1,2])){
+        const j=c.i-k; if(j<=lastI||j<1)continue;
+        let free=true;for(let q=j;q<c.i;q++){const [x,y]=path[q];if(map[y][x]!==0||used.has(K(x,y)))free=false}
+        if(!free)continue;
+        const [bx,by]=path[j];
+        map[c.y][c.x]=2; gateCells.add(K(c.x,c.y)); used.add(K(bx,by));
+        LV.blocks.push({x:bx,y:by,px:bx,py:by,sx:c.x,sy:c.y,done:false}); return true;
+      }
+      return false;
+    },
+    // wooden door, opened for good by its wooden plate
+    wood(c){
+      const p=pickItem(walk(new Set([K(c.x,c.y)]))); if(!p)return false;
+      LV.doors.push({x:c.x,y:c.y,open:false}); LV.plates.push({x:p[0],y:p[1],pressed:false}); return true;
+    },
+    // blue force field, only a blue ball gets through; the puddle paints the ball
+    field(c){
+      const p=pickItem(walk(new Set([K(c.x,c.y)]))); if(!p)return false;
+      LV.fields.push({x:c.x,y:c.y,color:'blue'}); LV.puddles.push({x:p[0],y:p[1],color:'blue'}); return true;
+    }
+  };
+  const types=shuffle(['wood','field','trench','block']);
+  let lastI=-9;
+  for(const c of cand){              // in route order
+    if(LV.gates>=3||!types.length)break;
+    if(c.i-lastI<3||!isBridge(c))continue;
+    for(let t=0;t<types.length;t++){
+      if(make[types[t]](c,lastI)){types.splice(t,1);used.add(K(c.x,c.y));lastI=c.i;LV.gates++;break}
+    }
   }
-  // trap pits off the path, only where the level stays solvable
-  const door=LV.doors[0],plate=LV.plates[0];
-  const solvable=()=>{const w=walk(null);if(w.d[f[1]][f[0]]<0)return false;
-    return !door||walk(door).d[plate.y][plate.x]>=0};
-  let pits=0;
-  for(const [x,y] of shuffle(r0.q.slice())){
-    if(pits>=2)break;
-    if(map[y][x]!==0||onPath.has(x+y*COLS)||r0.d[y][x]<2||(plate&&x===plate.x&&y===plate.y)||(x===f[0]&&y===f[1]))continue;
-    map[y][x]=2; if(solvable())pits++; else map[y][x]=0;
+  // three stars, spread out, anywhere the ball can end up
+  const all=walk(null).q.filter(([x,y])=>map[y][x]===0&&!used.has(K(x,y)));
+  const far=(p,L)=>Math.min(...L.map(q=>Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])));
+  const anchors=[[sx,sy],f];
+  for(let n=0;n<3&&all.length;n++){
+    all.sort((u,v)=>far(v,anchors)+(onPath.has(K(v[0],v[1]))?0:1.5)-far(u,anchors)-(onPath.has(K(u[0],u[1]))?0:1.5));
+    const p=all.shift();anchors.push(p);used.add(K(p[0],p[1]));LV.stars.push({x:p[0],y:p[1],got:false});
   }
-  return solvable();
 }
-const isPit=(x,y)=>inb(x,y)&&map[y][x]===2&&!LV.plats.some(p=>p.cells[p.i].x===x&&p.cells[p.i].y===y);
+const isPit=(x,y)=>inb(x,y)&&map[y][x]===2&&!LV.plats.some(p=>p.cells[p.i].x===x&&p.cells[p.i].y===y)&&!LV.blocks.some(b=>b.done&&b.sx===x&&b.sy===y);
 
 /* ---------- three.js scene ---------- */
 const view=$('view');
@@ -370,17 +405,27 @@ const floorMat=new THREE.MeshStandardMaterial({color:0xbdc0c5,roughness:.95});
 const floorMat2=new THREE.MeshStandardMaterial({color:0xadb1b7,roughness:.95});
 const wallMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
 const baseMat=new THREE.MeshStandardMaterial({color:0x5c6067,roughness:1});
-const ballTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
-  x.fillStyle='#e4002b';x.fillRect(0,0,256,128);x.fillStyle='#f4f4f4';x.fillRect(0,56,256,16);
+const mkBallTex=col=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  x.fillStyle=col;x.fillRect(0,0,256,128);x.fillStyle='#f4f4f4';x.fillRect(0,56,256,16);
   x.fillRect(0,0,256,10);x.fillRect(0,118,256,10);x.fillStyle='#1c1d20';[[40,32],[168,32],[104,96],[232,96]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,11,0,7);x.fill()});
-  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t})();
-const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex,roughness:.4});
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
+const ballTex={red:mkBallTex('#e4002b'),blue:mkBallTex('#2f7fe0')};
+const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex.red,roughness:.4});
 // the board pivots around its centre, like a wooden labyrinth
 const board=new THREE.Group();scene.add(board);
 let world=new THREE.Group();board.add(world);
 const pitMat=new THREE.MeshStandardMaterial({color:0x1c1d20,roughness:1});
 const holeMat=new THREE.MeshBasicMaterial({color:0x0c0c0d}), finishMat=new THREE.MeshBasicMaterial({color:0x2ecc71}), startMat=new THREE.MeshBasicMaterial({color:0xe4002b});
-const doorMat=new THREE.MeshStandardMaterial({color:0xf39c12,roughness:.8});
+// wooden door and plate: planks drawn on a small canvas
+const woodTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');
+  x.fillStyle='#a8743f';x.fillRect(0,0,64,64);x.fillStyle='#7a5129';[0,21,42,63].forEach(p=>x.fillRect(p-1,0,3,64));
+  x.fillStyle='#8f6235';[[6,12],[28,40],[50,22]].forEach(([a,b])=>x.fillRect(a,b,8,2));return new THREE.CanvasTexture(c)})();
+const doorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:woodTex,roughness:.9});
+const fieldMat=new THREE.MeshBasicMaterial({color:0x3aa0ff}), puddleMat=new THREE.MeshBasicMaterial({color:0x3aa0ff});
+const blockMat=new THREE.MeshStandardMaterial({color:0x8e6bd9,roughness:.8}), socketMat=new THREE.MeshBasicMaterial({color:0x8e6bd9});
+const starMat=new THREE.MeshStandardMaterial({color:0xffd23f,emissive:0x6b5200,roughness:.5});
+const starGeo=(()=>{const sh=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.13:.3,a=i/10*Math.PI*2-Math.PI/2;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
+  sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:false});g.rotateX(-Math.PI/2);return g})();
 const platMat=new THREE.MeshStandardMaterial({color:0x4a4d52,roughness:.9}), gripMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
 let pick=null,G={state:'play',t:0},drag=null;
 let ball,B={tx:0,ty:0,dx:0,dy:0,s:0,v:0,ox:0,oy:0,c:null},gxE=0,gyE=0;
@@ -406,19 +451,35 @@ function build(){
   const bottom=new THREE.Mesh(new THREE.BoxGeometry(COLS,.02,ROWS),pitMat);
   bottom.position.y=-FLOOR_H-.01;bottom.receiveShadow=true;world.add(bottom);
   const flat=(geo,mat,x,y,h)=>{const o=new THREE.Mesh(geo,mat);o.rotation.x=-Math.PI/2;o.position.set(x-ox,h,y-oz);world.add(o);return o};
-  // start tile outline, finish hole
+  // start tile outline, finish hole (grey ring until every star is collected)
   flat(new THREE.RingGeometry(.52,.62,4,1,Math.PI/4),startMat,spawn.cx,spawn.cy,.012);
   flat(new THREE.CircleGeometry(.36,32),holeMat,LV.finish.x,LV.finish.y,.012);
-  flat(new THREE.RingGeometry(.36,.46,32),finishMat,LV.finish.x,LV.finish.y,.013);
-  // plates, doors, platforms
-  LV.plates.forEach(p=>{p.mesh=new THREE.Mesh(new THREE.BoxGeometry(.66,.07,.66),new THREE.MeshStandardMaterial({color:p.pressed?0x8a5a0c:0xf39c12,roughness:.7}));
+  LV.ring=flat(new THREE.RingGeometry(.36,.46,32),new THREE.MeshBasicMaterial({color:LV.stars.every(s=>s.got)?0x2ecc71:0x6f737a}),LV.finish.x,LV.finish.y,.013);
+  // stars
+  LV.stars.forEach(st=>{st.mesh=new THREE.Mesh(starGeo,starMat);st.mesh.position.set(st.x-ox,.32,st.y-oz);st.mesh.castShadow=true;
+    if(st.got)st.mesh.scale.setScalar(0.001);world.add(st.mesh)});
+  // wooden plates and doors
+  LV.plates.forEach(p=>{p.mesh=new THREE.Mesh(new THREE.BoxGeometry(.66,.07,.66),new THREE.MeshStandardMaterial({color:p.pressed?0x9a8a78:0xffffff,map:woodTex,roughness:.9}));
     p.mesh.position.set(p.x-ox,p.pressed?-.025:.035,p.y-oz);p.mesh.receiveShadow=true;world.add(p.mesh)});
   LV.doors.forEach(d=>{d.mesh=new THREE.Mesh(new THREE.BoxGeometry(.98,WALL_H,.98),doorMat);
     d.mesh.position.set(d.x-ox,d.open?-WALL_H/2+.012:WALL_H/2,d.y-oz);d.mesh.castShadow=true;d.mesh.receiveShadow=true;world.add(d.mesh)});
+  // paint puddles and force fields (solid bars, no transparency)
+  LV.puddles.forEach(p=>{flat(new THREE.CircleGeometry(.34,24),puddleMat,p.x,p.y,.012);flat(new THREE.CircleGeometry(.17,16),puddleMat,p.x+.24,p.y+.2,.012);flat(new THREE.CircleGeometry(.12,16),puddleMat,p.x-.27,p.y-.22,.012)});
+  LV.fields.forEach(fd=>{fd.mesh=new THREE.Group();fd.bars=new THREE.Group();
+    const frame=new THREE.Mesh(new THREE.RingGeometry(.58,.69,4,1,Math.PI/4),fieldMat);frame.rotation.x=-Math.PI/2;frame.position.y=.02;
+    for(let i=-2;i<=2;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,.9),fieldMat);bar.position.set(i*.2,WALL_H*.75,0);fd.bars.add(bar);
+      const bar2=new THREE.Mesh(new THREE.BoxGeometry(.9,.07,.07),fieldMat);bar2.position.set(0,WALL_H*.75,i*.2);fd.bars.add(bar2)}
+    fd.mesh.add(frame,fd.bars);fd.mesh.position.set(fd.x-ox,0,fd.y-oz);world.add(fd.mesh)});
+  // pushable blocks and their sockets
+  LV.blocks.forEach(bk=>{flat(new THREE.RingGeometry(.56,.69,4,1,Math.PI/4),socketMat,bk.sx,bk.sy,.014);
+    bk.mesh=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),blockMat);bk.mesh.castShadow=true;bk.mesh.receiveShadow=true;
+    bk.px=bk.x;bk.py=bk.y;bk.mesh.position.set(bk.x-ox,bk.done?-.4:.4,bk.y-oz);world.add(bk.mesh)});
+  // platforms
   LV.plats.forEach(p=>{p.mesh=new THREE.Group();
     const slab=new THREE.Mesh(new THREE.BoxGeometry(.94,.4,.94),platMat);slab.position.y=-.2;slab.castShadow=true;slab.receiveShadow=true;
     const grip=new THREE.Mesh(new THREE.BoxGeometry(.5,.03,.5),gripMat);grip.position.y=.005;grip.receiveShadow=true;
     p.mesh.add(slab,grip);world.add(p.mesh)});
+  ballMat.map=ballTex[LV.color];starsUI();
   pick=new THREE.Mesh(new THREE.PlaneGeometry(COLS,ROWS),new THREE.MeshBasicMaterial({visible:false}));
   pick.rotation.x=-Math.PI/2;world.add(pick);
   G={state:'play',t:0};drag=null;
@@ -519,7 +580,8 @@ syncTune();
 const BR=.34, qTmp=new THREE.Quaternion(), axTmp=new THREE.Vector3();
 const CONTACT=.5-BR;                 // how far past a centre the ball can go before touching a wall
 // the ball can roll onto floor, open doors and shafts (where it falls unless a platform is there)
-const open=(x,y)=>inb(x,y)&&map[y][x]!==1&&!LV.doors.some(d=>!d.open&&d.x===x&&d.y===y);
+const open=(x,y)=>inb(x,y)&&map[y][x]!==1&&!LV.doors.some(d=>!d.open&&d.x===x&&d.y===y)
+  &&!LV.blocks.some(b=>!b.done&&b.x===x&&b.y===y)&&!LV.fields.some(f=>f.color!==LV.color&&f.x===x&&f.y===y);
 const sstep=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
 const CR=.32;                       // corner arc radius (tiles)
 function subStep(h){
@@ -612,10 +674,16 @@ function stepBall(dt){
   for(let i=0;i<n;i++)subStep(h);
 }
 function respawn(){B={tx:spawn.cx,ty:spawn.cy,dx:0,dy:0,s:0,v:0,ox:0,oy:0,c:null};gxE=gyE=0;ball.scale.setScalar(1);G={state:'play',t:0}}
+function starsUI(){$('stars').innerHTML=LV.stars.map(s=>`<span class="${s.got?'on':''}">★</span>`).join('')}
 function levelAnim(dt){
   const ox=(COLS-1)/2,oz=(ROWS-1)/2,k=1-Math.exp(-dt*12);
   LV.plates.forEach(p=>{p.mesh.position.y+=((p.pressed?-.025:.035)-p.mesh.position.y)*k});
   LV.doors.forEach(d=>{d.mesh.position.y+=((d.open?-WALL_H/2+.012:WALL_H/2)-d.mesh.position.y)*k});
+  const now=performance.now()/1000;
+  LV.stars.forEach(st=>{st.mesh.rotation.y=now*1.5;const t=st.got?0.001:1;st.mesh.scale.setScalar(st.mesh.scale.x+(t-st.mesh.scale.x)*k)});
+  LV.fields.forEach(fd=>{const t=fd.color===LV.color?0.001:1;fd.bars.scale.setScalar(fd.bars.scale.x+(t-fd.bars.scale.x)*k)});
+  LV.blocks.forEach(bk=>{const k2=1-Math.exp(-dt*22);bk.px+=(bk.x-bk.px)*k2;bk.py+=(bk.y-bk.py)*k2;
+    bk.mesh.position.set(bk.px-ox,bk.mesh.position.y+((bk.done?-.4:.4)-bk.mesh.position.y)*k,bk.py-oz)});
   LV.plats.forEach(p=>{if(!drag||drag.pf!==p)p.p+=(p.i-p.p)*(1-Math.exp(-dt*18));
     const a=p.cells[Math.floor(p.p)],b=p.cells[Math.ceil(p.p)],u=p.p-Math.floor(p.p);
     p.mesh.position.set(a.x+(b.x-a.x)*u-ox,0,a.y+(b.y-a.y)*u-oz)});
@@ -653,8 +721,12 @@ function placeBall(dt){
   if(!B.c){
     if(isPit(B.tx,B.ty)){G={state:'fall',t:0};if(navigator.vibrate)navigator.vibrate(40);return}
     const pl=LV.plates.find(p=>!p.pressed&&p.x===B.tx&&p.y===B.ty);
-    if(pl&&Math.abs(B.s)<.35){pl.pressed=true;pl.mesh.material.color.setHex(0x8a5a0c);LV.doors.forEach(d=>d.open=true);if(navigator.vibrate)navigator.vibrate(15)}
-    if(LV.finish.x===B.tx&&LV.finish.y===B.ty&&Math.abs(B.s)<.3&&Math.abs(B.v)<cfg.finishv){G={state:'win',t:0};if(navigator.vibrate)navigator.vibrate([20,40,20])}
+    if(pl&&Math.abs(B.s)<.35){pl.pressed=true;pl.mesh.material.color.setHex(0x9a8a78);LV.doors.forEach(d=>d.open=true);if(navigator.vibrate)navigator.vibrate(15)}
+    const st=LV.stars.find(q=>!q.got&&q.x===B.tx&&q.y===B.ty);
+    if(st&&Math.abs(B.s)<.4){st.got=true;starsUI();if(navigator.vibrate)navigator.vibrate(25);if(LV.stars.every(q=>q.got))LV.ring.material.color.setHex(0x2ecc71)}
+    const pu=LV.puddles.find(q=>q.x===B.tx&&q.y===B.ty&&q.color!==LV.color);
+    if(pu&&Math.abs(B.s)<.35){LV.color=pu.color;ballMat.map=ballTex[pu.color];if(navigator.vibrate)navigator.vibrate(15)}
+    if(LV.finish.x===B.tx&&LV.finish.y===B.ty&&LV.stars.every(q=>q.got)&&Math.abs(B.s)<.3&&Math.abs(B.v)<cfg.finishv){G={state:'win',t:0};if(navigator.vibrate)navigator.vibrate([20,40,20])}
   }
 }
 /* ---------- dragging platforms with a finger ---------- */
@@ -672,7 +744,12 @@ const along=(p,g)=>p.cells[0].x!==p.cells[p.cells.length-1].x?g.x-p.cells[0].x:g
 renderer.domElement.addEventListener('pointerdown',e=>{
   const g=gridAt(e); if(!g)return;
   const pf=LV.plats.find(p=>{const c=p.cells[p.i];return Math.abs(g.x-c.x)<.75&&Math.abs(g.y-c.y)<.75});
-  if(!pf||ballOn(pf))return;       // locked while the ball is on it
+  if(!pf){ // a pushable block?
+    const bk=LV.blocks.find(b=>!b.done&&Math.abs(g.x-b.x)<.7&&Math.abs(g.y-b.y)<.7);
+    if(bk){drag={bk,id:e.pointerId};try{renderer.domElement.setPointerCapture(e.pointerId)}catch(_){}}
+    return;
+  }
+  if(ballOn(pf))return;            // locked while the ball is on it
   const sgn=Math.sign(along(pf,pf.cells[pf.cells.length-1]))||1;
   drag={pf,sgn,off:along(pf,g)*sgn-pf.p,id:e.pointerId};
   try{renderer.domElement.setPointerCapture(e.pointerId)}catch(_){}
@@ -680,6 +757,22 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const g=gridAt(e); if(!g)return;
+  if(drag.bk){ // the block follows the finger one tile at a time, over free floor only
+    const bk=drag.bk, tx=Math.round(g.x), ty=Math.round(g.y);
+    const can=(x,y)=>inb(x,y)&&(map[y][x]===0||(x===bk.sx&&y===bk.sy))&&!(G.state==='play'&&x===B.tx&&y===B.ty)
+      &&!LV.doors.some(d=>!d.open&&d.x===x&&d.y===y)&&!LV.fields.some(f=>f.x===x&&f.y===y)
+      &&!LV.blocks.some(o=>o!==bk&&!o.done&&o.x===x&&o.y===y)&&!(x===LV.finish.x&&y===LV.finish.y);
+    for(let n=0;n<4&&(bk.x!==tx||bk.y!==ty);n++){
+      const dx=Math.sign(tx-bk.x),dy=Math.sign(ty-bk.y);
+      const first=Math.abs(tx-bk.x)>=Math.abs(ty-bk.y);
+      if(first&&dx&&can(bk.x+dx,bk.y))bk.x+=dx;
+      else if(dy&&can(bk.x,bk.y+dy))bk.y+=dy;
+      else if(dx&&can(bk.x+dx,bk.y))bk.x+=dx;
+      else break;
+      if(bk.x===bk.sx&&bk.y===bk.sy){bk.done=true;drag=null;if(navigator.vibrate)navigator.vibrate(30);break}
+    }
+    return;
+  }
   const pf=drag.pf; if(ballOn(pf)){drag=null;return}
   pf.p=Math.max(0,Math.min(pf.cells.length-1,along(pf,g)*drag.sgn-drag.off));
   pf.i=Math.round(pf.p);
