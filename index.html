@@ -475,9 +475,17 @@ function build(){
       const bar2=new THREE.Mesh(new THREE.BoxGeometry(.9,.07,.07),fieldMat);bar2.position.set(0,WALL_H*.75,i*.2);fd.bars.add(bar2)}
     fd.mesh.add(frame,fd.bars);fd.mesh.position.set(fd.x-ox,0,fd.y-oz);world.add(fd.mesh)});
   // pushable blocks and their sockets
-  LV.blocks.forEach(bk=>{flat(new THREE.RingGeometry(.56,.69,4,1,Math.PI/4),socketMat,bk.sx,bk.sy,.014);
-    // the track: marked floor tiles from the block to its socket
-    bk.track.forEach(t=>{if(t.x===bk.sx&&t.y===bk.sy)return;const tm=new THREE.Mesh(new THREE.BoxGeometry(.8,.02,.8),trackMat);tm.position.set(t.x-ox,.006,t.y-oz);tm.receiveShadow=true;world.add(tm)});
+  LV.blocks.forEach(bk=>{
+    // the block's zone: its 2-4 tiles (socket included) share one connected outline, block inside
+    const inT=(x,y)=>bk.track.some(t=>t.x===x&&t.y===y), T=.1;
+    bk.track.forEach(t=>{
+      if(!(t.x===bk.sx&&t.y===bk.sy)){const tm=new THREE.Mesh(new THREE.BoxGeometry(.96,.02,.96),trackMat);tm.position.set(t.x-ox,.006,t.y-oz);tm.receiveShadow=true;world.add(tm)}
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+        if(inT(t.x+dx,t.y+dy))return;
+        const e=new THREE.Mesh(new THREE.BoxGeometry(dx?T:1,.05,dy?T:1),socketMat);
+        e.position.set(t.x-ox+dx*(.5-T/2),.02,t.y-oz+dy*(.5-T/2));world.add(e);
+      });
+    });
     bk.mesh=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),blockMat);bk.mesh.castShadow=true;bk.mesh.receiveShadow=true;
     bk.px=bk.x;bk.py=bk.y;bk.mesh.position.set(bk.x-ox,bk.done?-.4:.4,bk.y-oz);world.add(bk.mesh)});
   // platforms
