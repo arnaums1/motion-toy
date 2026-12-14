@@ -121,7 +121,7 @@ const $=id=>document.getElementById(id);
 const f=(v,d=1)=>v==null?'–':(v>=0?' ':'')+v.toFixed(d);
 
 /* ---------- settings ---------- */
-const DEF={tilt:4,range:25,dead:1,smooth:10,wallH:.9,fov:32,fx:false,fy:false};
+const DEF={tilt:15,range:32,dead:1,smooth:29,wallH:.9,fov:32,fx:false,fy:false};
 let cfg={...DEF};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('dt-cfg')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('dt-cfg',JSON.stringify(cfg))}catch(e){}};
@@ -192,24 +192,56 @@ syncCfg();
 /* ---------- dungeon generation ---------- */
 const COLS=9,ROWS=15; // chunky portrait board
 let map,rooms,spawn;
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+// One candidate: a room in each cell of a 2x3 layout so the open space is spread over the whole board
+function genOnce(){
+  const m=Array.from({length:ROWS},()=>Array(COLS).fill(1));
+  const cellsX=[[1,3],[5,7]];            // interior columns 1..7
+  const cellsY=[[1,4],[5,8],[9,13]];     // interior rows 1..13
+  const order=[[0,0],[0,1],[1,1],[1,0],[2,0],[2,1]]; // snake: row, col
+  const skip=Math.random()<.5?ri(1,4):-1; // sometimes drop one middle room for variety
+  const rs=[];
+  order.forEach(([r,c],i)=>{
+    if(i===skip)return;
+    const [x0,x1]=cellsX[c],[y0,y1]=cellsY[r];
+    const w=ri(2,x1-x0+1),h=ri(2,Math.min(3,y1-y0+1));
+    const x=ri(x0,x1-w+1),y=ri(y0,y1-h+1);
+    for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++)m[j][k]=0;
+    rs.push({x,y,w,h,cx:ri(x,x+w-1),cy:ri(y,y+h-1)});
+  });
+  const carveH=(x1,x2,y)=>{for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)m[y][x]=0};
+  const carveV=(y1,y2,x)=>{for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)m[y][x]=0};
+  const link=(a,b)=>{if(Math.random()<.5){carveH(a.cx,b.cx,a.cy);carveV(a.cy,b.cy,b.cx)}else{carveV(a.cy,b.cy,a.cx);carveH(a.cx,b.cx,b.cy)}};
+  for(let i=1;i<rs.length;i++)link(rs[i-1],rs[i]);
+  if(Math.random()<.6)link(rs[0],rs[rs.length-1]); // occasional loop
+  return {m,rs};
+}
+// Score: open space should reach top and bottom evenly and sit on the centre
+function score(m){
+  let minx=99,maxx=-1,miny=99,maxy=-1,sx=0,sy=0,n=0;
+  const rowsUsed=new Set();
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(!m[y][x]){
+    minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y);sx+=x;sy+=y;n++;rowsUsed.add(y)}
+  const cx=(COLS-1)/2,cy=(ROWS-1)/2;
+  return (maxy-miny)*3+(maxx-minx)*2+rowsUsed.size*2-Math.abs(sx/n-cx)*4-Math.abs(sy/n-cy)*4-Math.abs((minx+maxx)/2-cx)*3-Math.abs((miny+maxy)/2-cy)*3;
+}
+// Shift the open space so its bounding box is centred on the grid
+function centre(m,rs){
+  let minx=99,maxx=-1,miny=99,maxy=-1;
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(!m[y][x]){minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y)}
+  let dx=Math.round((COLS-1)/2-(minx+maxx)/2),dy=Math.round((ROWS-1)/2-(miny+maxy)/2);
+  dx=Math.max(1-minx,Math.min(COLS-2-maxx,dx));dy=Math.max(1-miny,Math.min(ROWS-2-maxy,dy));
+  if(!dx&&!dy)return m;
+  const out=Array.from({length:ROWS},()=>Array(COLS).fill(1));
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(!m[y][x])out[y+dy][x+dx]=0;
+  rs.forEach(r=>{r.cx+=dx;r.cy+=dy});
+  return out;
+}
 function gen(){
-  map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
-  rooms=[];
-  for(let t=0;t<200&&rooms.length<6;t++){
-    const w=2+Math.floor(Math.random()*3),h=2+Math.floor(Math.random()*3);
-    const x=1+Math.floor(Math.random()*(COLS-w-1)),y=1+Math.floor(Math.random()*(ROWS-h-1));
-    if(rooms.some(r=>x<r.x+r.w+1&&x+w+1>r.x&&y<r.y+r.h+1&&y+h+1>r.y))continue;
-    rooms.push({x,y,w,h,cx:x+Math.floor(Math.random()*w),cy:y+Math.floor(Math.random()*h)});
-    for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)map[j][i]=0;
-  }
-  rooms.sort((a,b)=>a.cy-b.cy);
-  const carveH=(x1,x2,y)=>{for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)map[y][x]=0};
-  const carveV=(y1,y2,x)=>{for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)map[y][x]=0};
-  for(let i=1;i<rooms.length;i++){
-    const a=rooms[i-1],b=rooms[i];
-    if(Math.random()<.5){carveH(a.cx,b.cx,a.cy);carveV(a.cy,b.cy,b.cx)}
-    else{carveV(a.cy,b.cy,a.cx);carveH(a.cx,b.cx,b.cy)}
-  }
+  let best=null,bs=-1e9;
+  for(let t=0;t<40;t++){const c=genOnce(),sc=score(c.m);if(sc>bs){bs=sc;best=c}}
+  map=centre(best.m,best.rs);
+  rooms=best.rs;
   spawn=rooms[0];
 }
 
