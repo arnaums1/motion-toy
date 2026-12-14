@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;background:#1c1d20;color:var(--ink);font:15px/1.4
 #hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
 #hud b{font-weight:800;font-size:15px;flex:1;text-shadow:0 1px 3px #000}
 @media(max-width:420px){#hud b{visibility:hidden}}
-#hud button{pointer-events:auto;padding:10px 11px;font-size:13px}
+#hud button{pointer-events:auto;padding:10px 9px;font-size:13px}
 @media(max-width:420px){#hud b{display:none}#hud{justify-content:flex-end}}
 button{font:600 14px system-ui;background:#2b2d31;color:var(--ink);border:0;border-radius:10px;padding:10px 14px;min-height:44px}
 button:active{background:#3a3d42}
@@ -41,9 +41,45 @@ button:active{background:#3a3d42}
 </div>
 
 <div id="view"></div>
-<div id="hud"><b>Dungeon tilt</b><button id="recenter">Recenter</button><button id="newmap">New map</button><button id="opentune">Tune</button><button id="opensens">Sensors</button></div>
+<div id="hud"><b>Dungeon tilt</b><button id="recenter">Center</button><button id="newmap">Random</button><button id="openedit">Edit</button><button id="opentune">Tune</button><button id="opensens">Sensors</button></div>
 <div id="tiltdot"><i id="tdi"></i></div>
 <div id="stars" aria-label="Stars collected"></div>
+
+<!-- Level builder -->
+<style>
+#edbar{position:fixed;left:0;right:0;top:0;display:none;gap:6px;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 10px 8px;z-index:8}
+#edbar button{padding:10px 10px;font-size:13px}
+#edpanel{position:fixed;left:0;right:0;bottom:0;display:none;flex-direction:column;gap:6px;padding:8px 10px calc(env(safe-area-inset-bottom) + 10px);background:#17181b;border-top:1px solid #2f3136;z-index:8}
+body.ed #edbar,body.ed #edpanel{display:flex}
+body.ed #hud,body.ed #stars,body.ed #tiltdot{display:none}
+#edtools{display:flex;flex-wrap:wrap;gap:5px}
+#edtools button{padding:6px 7px;min-height:40px;font-size:12px;display:flex;align-items:center;gap:5px}
+#edtools button i{width:12px;height:12px;border-radius:3px;display:block}
+#edtools button.on{outline:2px solid #f2f2f2}
+#edmsg{font-size:12px;color:#c9ccd1;min-height:16px}
+#edtxt,#edimp{width:100%;font:12px ui-monospace,Menlo,monospace;background:#0e0e0e;color:#f2f2f2;border:1px solid #2f3136;border-radius:8px;padding:8px}
+#edtxt{display:none}
+#edlevels{position:fixed;left:0;right:0;bottom:0;z-index:12;background:#17181b;border-top:1px solid #2f3136;border-radius:16px 16px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:none;flex-direction:column;gap:8px;max-height:80vh;overflow-y:auto;touch-action:pan-y}
+#edlevels.on{display:flex}
+#edlevels .hd{display:flex;align-items:center;gap:8px}#edlevels .hd b{flex:1;font-size:16px}
+#edlist{display:flex;flex-direction:column;gap:6px}
+#edlist button{text-align:left}#edlist button.on{outline:2px solid #f2f2f2}
+#edlevels .row{margin:0}
+#edname{width:100%;font:15px system-ui;background:#0e0e0e;color:#f2f2f2;border:1px solid #2f3136;border-radius:8px;padding:10px}
+#edlevels label{font-size:12px;color:#8a8d93}
+</style>
+<div id="edbar"><button id="edlv">Levels</button><button id="edundo">Undo</button><button id="edcopy">Copy</button><button id="edtest">Test</button><button id="edexit">Exit</button></div>
+<div id="edpanel"><div id="edtools"></div><div id="edmsg"></div><textarea id="edtxt" rows="4" readonly></textarea></div>
+<div id="edlevels">
+  <div class="hd"><b>Levels</b><button id="ednew">New</button><button id="edclose">Close</button></div>
+  <div id="edlist"></div>
+  <label for="edname">Name of this level</label>
+  <input id="edname" maxlength="30">
+  <div class="row"><button id="eddup">Duplicate</button><button id="eddel">Delete</button></div>
+  <label for="edimp">Paste a level code to add it</label>
+  <textarea id="edimp" rows="3"></textarea>
+  <div class="row"><button id="edload">Add pasted level</button></div>
+</div>
 
 <!-- Tune sheet -->
 <style>
@@ -448,6 +484,8 @@ const sfx={star:n=>{const b=[659,784,988][Math.min(2,n)];tone(b,0,.25,'triangle'
   block:()=>tone(150,0,.24,'triangle',.32,60),slide:()=>tone(230,0,.07,'triangle',.1,170),fall:()=>tone(520,0,.5,'sine',.18,90),
   win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.4,'triangle',.2)),
   bump:v=>{const n=performance.now();if(n-lastBump<140)return;lastBump=n;tone(130,0,.07,'triangle',Math.min(.22,v*.035),75)}};
+let MODE='rand';
+const ED={on:false,tool:'floor',cur:0,levels:[],doc:null,undo:[],stroke:null,last:null}; // level builder state
 let pick=null,G={state:'play',t:0},drag=null;
 let ball,B={tx:0,ty:0,dx:0,dy:0,s:0,v:0,ox:0,oy:0,c:null},gxE=0,gyE=0;
 
@@ -526,17 +564,127 @@ function resize(){
   camera.fov=cfg.fov;
   // fixed camera straight above, distance chosen so the whole board fits (with room for the tilt + HUD)
   const t=Math.tan(camera.fov*Math.PI/360);
-  const w=COLS+1.4,h=ROWS+3.2;
+  let w=COLS+1.4,h=ROWS+3.2,cz=-.8; // shifted a bit so the HUD doesn't cover the top row
+  if(ED.on){const top=$('edbar').offsetHeight,bot=$('edpanel').offsetHeight,av=Math.max(200,innerHeight-top-bot);
+    w=COLS+.6;h=(ROWS+.9)*innerHeight/av;const d0=Math.max(h/2/t,w/2/(t*camera.aspect));cz=-((top+av/2)-innerHeight/2)/(innerHeight/(2*d0*t))}
   const d=Math.max(h/2/t,w/2/(t*camera.aspect));
   camera.up.set(0,0,-1); // screen-up = board's top row
-  camera.position.set(0,d,-.8); // shifted a bit so the HUD doesn't cover the top row
-  camera.lookAt(0,0,-.8);
+  camera.position.set(0,d,cz);
+  camera.lookAt(0,0,cz);
   camera.updateProjectionMatrix();
+  renderer.render(scene,camera);
 }
 addEventListener('resize',resize);resize();
 
-$('newmap').addEventListener('click',()=>{gen();build()});
+$('newmap').addEventListener('click',()=>{MODE='rand';$('openedit').textContent='Edit';gen();build()});
 gen();build();
+/* ---------- level builder ---------- */
+// A level is a small document: m = rows of 0 floor / 1 wall / 2 shaft, s start, f finish, then lists of [x,y]:
+// st stars, pl plates, do doors, pu paint puddles, fi force fields, ra rafts; bl = block zones, each a list of tiles
+// (first tile = where the block starts, last tile = its socket).
+const TOOLS=[['wall','Wall','#8d9198'],['floor','Floor','#bdc0c5'],['shaft','Shaft','#000'],['start','Start','#e4002b'],['finish','Finish','#2ecc71'],['star','Star','#ffd23f'],
+  ['plate','Plate','#a8743f'],['door','Door','#7a5129'],['paint','Paint','#3aa0ff'],['field','Field','#3aa0ff'],['block','Block','#8e6bd9'],['raft','Raft','#4a4d52'],['erase','Erase','#f2f2f2']];
+const HINT={wall:'Drag to paint walls.',floor:'Drag to paint floor.',shaft:'Drag to paint shafts. The ball falls in.',start:'Tap where the ball starts.',finish:'Tap where the finish hole goes.',star:'Tap to add a star, up to three.',
+  plate:'Tap to add a plate. Any plate opens every door.',door:'Tap to add a wooden door.',paint:'Tap to add a blue puddle.',field:'Tap to add a blue force field.',
+  block:'Drag from the block over 2 to 4 tiles. The last tile is the socket.',raft:'Tap a shaft tile. The raft slides along that straight shaft.',erase:'Tap or drag to remove pieces.'};
+const blankDoc=n=>{const m=Array.from({length:ROWS},()=>Array(COLS).fill(1));m[1][1]=0;m[ROWS-2][COLS-2]=0;return {n:n||'Level '+(ED.levels.length+1),m,s:[1,1],f:[COLS-2,ROWS-2],st:[],pl:[],do:[],pu:[],fi:[],bl:[],ra:[]}};
+const encDoc=d=>'motion-toy level '+JSON.stringify({...d,m:d.m.map(r=>r.join(''))});
+function decDoc(txt){
+  try{const o=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
+    if(!Array.isArray(o.m)||o.m.length!==ROWS||o.m.some(r=>r.length!==COLS))return null;
+    const inside=p=>Array.isArray(p)&&p[0]>=1&&p[1]>=1&&p[0]<COLS-1&&p[1]<ROWS-1, L=k=>(Array.isArray(o[k])?o[k]:[]).filter(inside).map(p=>p.slice(0,3));
+    const d={n:String(o.n||'Level').slice(0,30),m:o.m.map(r=>[...r].map(c=>c==='0'?0:c==='2'?2:1)),s:inside(o.s)?o.s.slice(0,2):[1,1],f:inside(o.f)?o.f.slice(0,2):[COLS-2,ROWS-2],
+      st:L('st').slice(0,3),pl:L('pl'),do:L('do'),pu:L('pu'),fi:L('fi'),ra:L('ra'),bl:(Array.isArray(o.bl)?o.bl:[]).filter(t=>Array.isArray(t)&&t.length>=2&&t.length<=4&&t.every(inside)).map(t=>t.map(p=>p.slice(0,2)))};
+    return d}catch(e){return null}
+}
+const edStore=()=>{try{localStorage.setItem('dt-levels',JSON.stringify({cur:ED.cur,levels:ED.levels.map(encDoc)}))}catch(e){}};
+try{const sv=JSON.parse(localStorage.getItem('dt-levels')||'null');if(sv){ED.levels=sv.levels.map(decDoc).filter(Boolean);ED.cur=Math.min(sv.cur||0,ED.levels.length-1)}}catch(e){}
+// the straight run of shaft tiles a raft slides along
+function raftCells(d,x,y,dir){
+  const sock=(a,b)=>d.bl.some(t=>t[t.length-1][0]===a&&t[t.length-1][1]===b), ok=(a,b)=>inb(a,b)&&d.m[b][a]===2&&!sock(a,b);
+  const run=(dx,dy)=>{const c=[[x,y]];for(const sg of [-1,1])for(let k=1;;k++){const a=x+dx*sg*k,b=y+dy*sg*k;if(!ok(a,b))break;sg<0?c.unshift([a,b]):c.push([a,b])}return c};
+  const H=run(1,0),V=run(0,1);return (dir?dir==='h':H.length>=V.length)?{c:H,dir:'h'}:{c:V,dir:'v'};
+}
+// put a level document on the board
+function loadDoc(d){
+  map=d.m.map(r=>r.slice());
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(!x||!y||x===COLS-1||y===ROWS-1)map[y][x]=1;
+  map[d.s[1]][d.s[0]]=0;map[d.f[1]][d.f[0]]=0;
+  spawn={cx:d.s[0],cy:d.s[1]};
+  LV={plates:d.pl.map(p=>({x:p[0],y:p[1],pressed:false})),doors:d.do.map(p=>({x:p[0],y:p[1],open:false})),plats:[],fields:d.fi.map(p=>({x:p[0],y:p[1],color:'blue'})),
+    puddles:d.pu.map(p=>({x:p[0],y:p[1],color:'blue'})),blocks:[],stars:d.st.map(p=>({x:p[0],y:p[1],got:false})),finish:{x:d.f[0],y:d.f[1]},color:'red',gates:0};
+  d.bl.forEach(t=>{const e=t[t.length-1],one=t.length<2;t.forEach(c=>map[c[1]][c[0]]=0);if(!one)map[e[1]][e[0]]=2;
+    LV.blocks.push({x:t[0][0],y:t[0][1],px:t[0][0],py:t[0][1],sx:one?-9:e[0],sy:one?-9:e[1],track:t.map(c=>({x:c[0],y:c[1]})),done:false})});
+  d.ra.forEach(r=>{if(d.m[r[1]][r[0]]!==2)return;const R=raftCells(d,r[0],r[1],r[2]),i=R.c.findIndex(c=>c[0]===r[0]&&c[1]===r[1]);
+    LV.plats.push({cells:R.c.map(c=>({x:c[0],y:c[1]})),i,p:i})});
+}
+const edMsg=t=>{if(!ED.doc)return;$('edmsg').textContent=t||(ED.doc.n+' · '+ED.doc.st.length+' of 3 stars · '+HINT[ED.tool])};
+function edRefresh(msg){ED.levels[ED.cur]=ED.doc;edStore();loadDoc(ED.doc);build();edMsg(msg)}
+function edOpen(msg){
+  if(!ED.levels.length){ED.levels=[blankDoc()];ED.cur=0}
+  ED.doc=ED.levels[ED.cur];ED.on=true;MODE='edit';ED.undo=[];document.body.classList.add('ed');$('edtxt').style.display='none';
+  edRefresh(msg);resize();
+}
+function edClose(test){ED.on=false;document.body.classList.remove('ed');$('edlevels').classList.remove('on');
+  if(test){MODE='test';loadDoc(ED.doc);build()}else{MODE='rand';gen();build()}
+  $('openedit').textContent=test?'Back':'Edit';resize();recenter()}
+$('edtools').innerHTML=TOOLS.map(([k,l,c])=>`<button data-t="${k}"><i style="background:${c}"></i>${l}</button>`).join('');
+const edTool=k=>{ED.tool=k;[...$('edtools').children].forEach(b=>b.classList.toggle('on',b.dataset.t===k));edMsg();$('edtxt').style.display='none';resize()};
+$('edtools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)edTool(b.dataset.t)});
+edTool('floor');
+$('openedit').addEventListener('click',()=>edOpen());
+$('edexit').addEventListener('click',()=>edClose(false));
+$('edtest').addEventListener('click',()=>edClose(true));
+$('edundo').addEventListener('click',()=>{if(!ED.undo.length){edMsg('Nothing to undo.');return}ED.doc=decDoc(ED.undo.pop());edRefresh()});
+$('edcopy').addEventListener('click',async()=>{const txt=encDoc(ED.doc);let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){}
+  const ta=$('edtxt');ta.value=txt;ta.style.display=ok?'none':'block';if(!ok){ta.focus();ta.select()}
+  edMsg(ok?'Level copied. Paste it in the chat.':'Select all of the text above and copy it.');resize()});
+// editing
+const edIn=(x,y)=>x>=1&&y>=1&&x<COLS-1&&y<ROWS-1, same=(p,x,y)=>p[0]===x&&p[1]===y;
+const edSF=(d,x,y)=>same(d.s,x,y)||same(d.f,x,y);
+function edClear(d,x,y){['st','pl','do','pu','fi','ra'].forEach(k=>d[k]=d[k].filter(p=>!same(p,x,y)));d.bl=d.bl.filter(t=>t===(ED.stroke&&ED.stroke.t)||!t.some(p=>same(p,x,y)))}
+function edApply(x,y,first){
+  const d=ED.doc,t=ED.tool;
+  if(t==='block'){
+    if(first){if(edSF(d,x,y))return;edClear(d,x,y);d.m[y][x]=0;const tr=[[x,y]];d.bl.push(tr);ED.stroke={t:tr};return}
+    const tr=ED.stroke&&ED.stroke.t;if(!tr)return;const l=tr[tr.length-1];
+    if(tr.length>1&&same(tr[tr.length-2],x,y)){tr.pop();return}
+    if(Math.abs(l[0]-x)+Math.abs(l[1]-y)!==1||tr.length>=4||edSF(d,x,y)||tr.some(p=>same(p,x,y)))return;
+    edClear(d,x,y);d.m[y][x]=0;tr.push([x,y]);return;
+  }
+  if(t==='wall'||t==='shaft'){if(edSF(d,x,y))return;edClear(d,x,y);d.m[y][x]=t==='wall'?1:2;return}
+  if(t==='floor'){d.ra=d.ra.filter(p=>!same(p,x,y));d.bl=d.bl.filter(b=>!same(b[b.length-1],x,y));d.m[y][x]=0;return}
+  if(t==='erase'){edClear(d,x,y);return}
+  if(!first)return;                       // the rest are placed one tap at a time
+  if(t==='start'||t==='finish'){if(edSF(d,x,y))return;edClear(d,x,y);d.m[y][x]=0;d[t==='start'?'s':'f']=[x,y];return}
+  if(t==='raft'){if(edSF(d,x,y))return;const had=d.ra.some(p=>same(p,x,y));edClear(d,x,y);d.m[y][x]=2;if(had)return;
+    const R=raftCells(d,x,y);d.ra=d.ra.filter(p=>!R.c.some(c=>same(c,p[0],p[1])));d.ra.push([x,y,R.dir]);return}
+  if(edSF(d,x,y))return;
+  const k={star:'st',plate:'pl',door:'do',paint:'pu',field:'fi'}[t], had=d[k].some(p=>same(p,x,y));
+  edClear(d,x,y);d.m[y][x]=0;if(had)return;   // tapping the same piece again removes it
+  d[k].push([x,y]);if(k==='st'&&d.st.length>3)d.st.shift();
+}
+function edCell(e){const g=gridAt(e);if(!g)return null;const x=Math.round(g.x),y=Math.round(g.y);return edIn(x,y)?[x,y]:null}
+function edDown(e){const c=edCell(e);if(!c)return;ED.undo.push(encDoc(ED.doc));if(ED.undo.length>60)ED.undo.shift();
+  ED.stroke={};ED.last=c;try{renderer.domElement.setPointerCapture(e.pointerId)}catch(_){}
+  edApply(c[0],c[1],true);edRefresh()}
+function edMove(e){if(!ED.stroke)return;const c=edCell(e);if(!c||(ED.last&&same(ED.last,c[0],c[1])))return;
+  // a fast finger skips tiles: walk every tile between the last one and this one (sideways first, then up/down)
+  let [x,y]=ED.last||c;while(x!==c[0]||y!==c[1]){if(x!==c[0])x+=Math.sign(c[0]-x);else y+=Math.sign(c[1]-y);edApply(x,y,false)}
+  ED.last=c;edRefresh()}
+function edUp(){if(!ED.stroke)return;const tr=ED.stroke.t;ED.stroke=null;ED.last=null;
+  if(tr&&tr.length<2){ED.doc.bl=ED.doc.bl.filter(b=>b!==tr);edRefresh('A block needs at least two tiles: drag from the block to its socket.')}}
+// levels sheet
+function edList(){$('edlist').innerHTML='';ED.levels.forEach((d,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+d.n;b.classList.toggle('on',i===ED.cur);
+  b.addEventListener('click',()=>{ED.cur=i;ED.doc=ED.levels[i];ED.undo=[];edRefresh();edList()});$('edlist').appendChild(b)});$('edname').value=ED.doc.n}
+$('edlv').addEventListener('click',()=>{edList();$('edlevels').classList.add('on')});
+$('edclose').addEventListener('click',()=>$('edlevels').classList.remove('on'));
+$('ednew').addEventListener('click',()=>{ED.levels.push(blankDoc());ED.cur=ED.levels.length-1;ED.doc=ED.levels[ED.cur];ED.undo=[];edRefresh();edList()});
+$('eddup').addEventListener('click',()=>{const d=decDoc(encDoc(ED.doc));d.n=(d.n+' copy').slice(0,30);ED.levels.splice(ED.cur+1,0,d);ED.cur++;ED.doc=d;ED.undo=[];edRefresh();edList()});
+$('eddel').addEventListener('click',()=>{ED.levels.splice(ED.cur,1);if(!ED.levels.length)ED.levels=[blankDoc('Level 1')];ED.cur=Math.min(ED.cur,ED.levels.length-1);ED.doc=ED.levels[ED.cur];ED.undo=[];edRefresh();edList()});
+$('edname').addEventListener('input',()=>{ED.doc.n=$('edname').value.slice(0,30)||'Level';edStore();edMsg();const b=$('edlist').children[ED.cur];if(b)b.textContent=(ED.cur+1)+'. '+ED.doc.n});
+$('edload').addEventListener('click',()=>{const d=decDoc($('edimp').value);if(!d){$('edimp').value='';$('edimp').placeholder='That is not a level code.';return}
+  ED.levels.push(d);ED.cur=ED.levels.length-1;ED.doc=d;ED.undo=[];$('edimp').value='';edRefresh();edList()});
 
 /* ---------- sensor screen drawing ---------- */
 const cv=$('cv'),cx=cv.getContext('2d');
@@ -735,7 +883,7 @@ function placeBall(dt){
     G.t+=dt;const u=Math.min(1,G.t/.3);
     ball.position.x+=(LV.finish.x-OX-ball.position.x)*.3;ball.position.z+=(LV.finish.y-OZ-ball.position.z)*.3;
     ball.position.y=BR-u*.3;ball.scale.setScalar(1-.2*u);
-    if(G.t>1.1){gen();build()}
+    if(G.t>1.1){if(MODE==='test')edOpen('Solved. The level works.');else{gen();build()}}
     return;
   }
   const dir={x:B.dx,y:B.dy}, before=ball.position.clone();
@@ -776,6 +924,7 @@ function gridAt(e){
 const ballOn=p=>{const c=p.cells[p.i];return G.state==='play'&&c.x===B.tx&&c.y===B.ty};
 const along=(p,g)=>p.cells[0].x!==p.cells[p.cells.length-1].x?g.x-p.cells[0].x:g.y-p.cells[0].y;
 renderer.domElement.addEventListener('pointerdown',e=>{
+  if(ED.on){edDown(e);return}
   const g=gridAt(e); if(!g)return;
   const pf=LV.plats.find(p=>{const c=p.cells[p.i];return Math.abs(g.x-c.x)<.75&&Math.abs(g.y-c.y)<.75});
   if(!pf){ // a pushable block?
@@ -789,6 +938,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   try{renderer.domElement.setPointerCapture(e.pointerId)}catch(_){}
 });
 addEventListener('pointermove',e=>{
+  if(ED.on){edMove(e);return}
   if(!drag||e.pointerId!==drag.id)return;
   const g=gridAt(e); if(!g)return;
   if(drag.bk){ // the block follows the finger one tile at a time, over free floor only
@@ -812,7 +962,7 @@ addEventListener('pointermove',e=>{
   pf.p=Math.max(0,Math.min(pf.cells.length-1,along(pf,g)*drag.sgn-drag.off));
   pf.i=Math.round(pf.p);
 });
-const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null};
+const endDrag=e=>{if(ED.on){edUp();return}if(drag&&e.pointerId===drag.id)drag=null};
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 
 /* ---------- main loop ---------- */
@@ -821,7 +971,7 @@ let last=performance.now(),rx=0,rz=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(armed&&!started)neutralUI();
-  const b=started?ori.b-off.b:0,g=started?ori.g-off.g:0;
+  const live=started&&!ED.on, b=live?ori.b-off.b:0,g=live?ori.g-off.g:0;
   const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-cfg.dead);
   const R=Math.max(1,cfg.range-cfg.dead);
   const tx=clamp(dz(g),R)/R*(cfg.fx?-1:1);
@@ -832,7 +982,7 @@ function loop(now){
   rx+=(ty*BT-rx)*k;
   rz+=(-tx*BT-rz)*k;
   board.rotation.set(rx,0,rz);
-  if(ball)placeBall(dt);
+  if(ball){if(ED.on)levelAnim(dt);else placeBall(dt)}
   renderer.render(scene,camera);
   $('tdi').style.transform=`translate(${tx*18}px,${ty*18}px)`;
   if($('sens').classList.contains('on'))sensUI(b,g);
