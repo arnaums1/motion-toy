@@ -142,7 +142,7 @@ function loop(){
   const bub=$('bub'),flat=Math.abs(b)<1.5&&Math.abs(g)<1.5;
   bub.style.transform=`translate(${-cl(g)*140}%,${-cl(b)*140}%)`;
   bub.style.background=flat?'#2ecc71':'#e4002b';
-  $('phone').style.transform=`rotateX(${b}deg) rotateY(${-g}deg)`;
+  $('phone').style.transform=`rotateX(${-b}deg) rotateY(${g}deg)`;
   $('status').textContent=(gotO?'Orientation ✓':'Orientation —')+'  ·  '+(gotM?'Motion ✓':'Motion —')+(interval?`  ·  ${Math.round(1000/interval)} Hz`:'')+(flat?'  ·  LEVEL':'');
   draw();
   requestAnimationFrame(loop);
