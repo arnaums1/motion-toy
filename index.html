@@ -7,7 +7,7 @@
 <style>
 :root{--bg:#0e0e0e;--ink:#f2f2f2;--dim:#8a8a8a;--red:#e4002b;--line:#2a2a2a;--panel:#161616}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#2b5b69;color:var(--ink);font:15px/1.4 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#19191b;color:var(--ink);font:15px/1.4 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0}
 #view canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
@@ -15,20 +15,20 @@ html,body{margin:0;height:100%;background:#2b5b69;color:var(--ink);font:15px/1.4
 @media(max-width:420px){#hud b{visibility:hidden}}
 #hud button{pointer-events:auto;padding:10px 11px;font-size:13px}
 @media(max-width:420px){#hud b{display:none}#hud{justify-content:flex-end}}
-button{font:700 14px ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;background:#f6ead2;color:#4a3524;border:0;border-radius:14px;padding:10px 14px;min-height:44px;box-shadow:0 3px 0 #b99a6b}
-button:active{transform:translateY(2px);box-shadow:0 1px 0 #b99a6b}
-#tiltdot{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:56px;height:56px;border-radius:50%;background:#f6ead2;box-shadow:0 3px 0 #b99a6b;pointer-events:none}
+button{font:700 14px ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;background:#1b1b1d;color:#f1dfb5;border:2px solid #f1dfb5;border-radius:14px;padding:8px 13px;min-height:44px}
+button:active{background:#f1dfb5;color:#1b1b1d}
+#tiltdot{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:56px;height:56px;border-radius:50%;background:#1b1b1d;border:2px solid #f1dfb5;pointer-events:none}
 #stars{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;gap:6px;font-size:30px;line-height:1;pointer-events:none}
-#stars span{color:#17353f;display:inline-block}#stars span.on{color:#ffd23f;text-shadow:0 2px 0 #b8860b}#stars span.new{animation:pop .5s cubic-bezier(.3,1.8,.5,1)}
+#stars span{color:#3b3b3f;display:inline-block;-webkit-text-stroke:1px #6b6658}#stars span.on{color:#f2c230;-webkit-text-stroke:0;text-shadow:0 2px 0 #8a6a10}#stars span.new{animation:pop .5s cubic-bezier(.3,1.8,.5,1)}
 @keyframes pop{0%{transform:scale(.2) rotate(-40deg)}60%{transform:scale(1.5) rotate(10deg)}100%{transform:none}}
-#tiltdot i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--red);left:21px;top:21px}
-#go{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#4f8f9a,#234c5a 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:20}
-#go button{background:#f08a2c;color:#fff;font-size:22px;padding:18px 36px;border-radius:22px;box-shadow:0 6px 0 #b65e12}
-#go button:active{box-shadow:0 2px 0 #b65e12;transform:translateY(4px)}
-#go p{color:#d6e8ea;max-width:30em;margin:0}
-#go button:disabled{background:#6d8790;color:#c9d6da;box-shadow:0 6px 0 #4b646c}
-#go h1{font-size:40px!important;font-weight:900;color:#fff3d6;text-shadow:0 4px 0 #17353f;letter-spacing:.5px}
-#lvl{display:none;width:130px;height:130px;border-radius:50%;border:3px solid #9cc4cb;position:relative;background:radial-gradient(circle,#17353f 0 25px,#9cc4cb 26px 28px,#17353f 29px)}
+#tiltdot i{position:absolute;width:14px;height:14px;border-radius:50%;background:#e2552d;left:19px;top:19px}
+#go{position:fixed;inset:0;background:radial-gradient(circle at 50% 42%,#3a3a3e,#19191b 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:20}
+#go button{background:#e2552d;color:#fff3d6;border:0;font-size:22px;padding:18px 36px;border-radius:22px;box-shadow:0 6px 0 #8f2f14}
+#go button:active{background:#e2552d;color:#fff3d6;box-shadow:0 2px 0 #8f2f14;transform:translateY(4px)}
+#go p{color:#cfc4a8;max-width:30em;margin:0}
+#go button:disabled{background:#3b3b3f;color:#8a8578;box-shadow:0 6px 0 #242427}
+#go h1{font-size:40px!important;font-weight:900;color:#f1dfb5;text-shadow:0 4px 0 #000;letter-spacing:.5px}
+#lvl{display:none;width:130px;height:130px;border-radius:50%;border:3px solid #f1dfb5;position:relative;background:radial-gradient(circle,#111113 0 25px,#f1dfb5 26px 28px,#111113 29px)}
 #lvldot{position:absolute;left:55px;top:55px;width:20px;height:20px;border-radius:50%;background:var(--red)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -199,7 +199,7 @@ function neutralUI(){
   const ok=isNeutral(), c=v=>Math.max(-1,Math.min(1,v/30))*52;
   $('start').disabled=!ok;
   $('lvldot').style.transform=usePointer?'none':`translate(${c(ori.g)}px,${c(ori.b)}px)`;
-  $('lvldot').style.background=ok?'#2ecc71':'#e4002b';
+  $('lvldot').style.background=ok?'#5fbf4a':'#e2552d';
   $('gomsg').textContent=usePointer?'No tilt sensor here: the mouse will act as tilt.':ok?'Level. Tap Start.':'Lay the phone flat until the dot sits in the ring.';
 }
 function begin(){
@@ -390,11 +390,11 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x2b5b69);
+scene.background=new THREE.Color(0x19191b);
 const camera=new THREE.PerspectiveCamera(cfg.fov,1,.5,200);
 
-scene.add(new THREE.HemisphereLight(0xeef6ff,0xa08a6c,.66));
-const sun=new THREE.DirectionalLight(0xfff0d8,.5);
+scene.add(new THREE.HemisphereLight(0xffffff,0x77726a,.64));
+const sun=new THREE.DirectionalLight(0xffe9c8,.52);
 sun.position.set(-4.5,24,-6.5);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -417,53 +417,59 @@ const stoneTex=(base,edge,inset,seed)=>mkTex(128,(x,n)=>{const R=mul(seed);
   for(let i=0;i<220;i++){x.globalAlpha=.04+R()*.07;x.fillStyle=R()<.5?'#3a2f25':'#ffffff';x.beginPath();x.arc(R()*n,R()*n,1+R()*4,0,7);x.fill()}
   x.globalAlpha=1;const g=x.createLinearGradient(0,0,n,n);g.addColorStop(0,'rgba(255,255,255,.4)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(40,25,10,.28)');
   x.strokeStyle=g;x.lineWidth=9;rr(x,inset+2,inset+2,n-2*inset-4,n-2*inset-4,15);x.stroke();x.restore()});
+// dungeon bricks: tiles seamlessly, every brick a slightly different grey
+const brickDraw=(base,mortar,seed,rows)=>(x,n)=>{const R=mul(seed),bh=n/rows,bw=n/(rows/2);x.fillStyle=mortar;x.fillRect(0,0,n,n);
+  for(let r=0;r<rows;r++)for(let c=-1;c<rows/2;c++){const a=c*bw+(r%2?bw/2:0),b=r*bh;rr(x,a+1.5,b+1.5,bw-3,bh-3,4);x.fillStyle=base;x.fill();
+    x.globalAlpha=R()*.16;x.fillStyle=R()<.5?'#000':'#fff';x.fill();x.globalAlpha=.22;x.fillStyle='#fff';x.fillRect(a+3,b+2,bw-6,2);x.fillStyle='#000';x.fillRect(a+3,b+bh-4,bw-6,2);x.globalAlpha=1}
+  for(let i=0;i<160;i++){x.globalAlpha=.05+R()*.06;x.fillStyle=R()<.6?'#000':'#fff';x.fillRect(R()*n,R()*n,1+R()*3,1+R()*3)}x.globalAlpha=1};
 const grain=(x,n,R,k)=>{for(let i=0;i<k;i++){const y=R()*n;x.globalAlpha=.06+R()*.12;x.strokeStyle=R()<.6?'#6b4220':'#f6d9a6';x.lineWidth=1+R()*2;
   x.beginPath();x.moveTo(0,y);x.bezierCurveTo(n*.3,y+(R()-.5)*8,n*.7,y+(R()-.5)*8,n,y);x.stroke()}x.globalAlpha=1};
-const plankTex=rep=>{const t=mkTex(128,(x,n)=>{const R=mul(7);x.fillStyle='#b9803f';x.fillRect(0,0,n,n);grain(x,n,R,70);
-  x.fillStyle='#7d4f24';x.fillRect(0,n/2-1,n,3);x.fillRect(0,0,n,2);x.fillRect(n*.3,0,2,n/2);x.fillRect(n*.75,n/2,2,n/2)});
+const plankTex=rep=>{const t=mkTex(128,(x,n)=>{const R=mul(7);x.fillStyle='#74482a';x.fillRect(0,0,n,n);grain(x,n,R,70);
+  x.fillStyle='#4f3018';x.fillRect(0,n/2-1,n,3);x.fillRect(0,0,n,2);x.fillRect(n*.3,0,2,n/2);x.fillRect(n*.75,n/2,2,n/2)});
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,1);return t};
-const woodTex=mkTex(128,(x,n)=>{const R=mul(11);x.fillStyle='#b5753c';x.fillRect(0,0,n,n);grain(x,n,R,60);
-  x.fillStyle='#7a4a22';[n/3,2*n/3].forEach(p=>x.fillRect(0,p-1,n,3));
-  x.strokeStyle='#6a3f1c';x.lineWidth=12;x.strokeRect(6,6,n-12,n-12);
+const woodTex=mkTex(128,(x,n)=>{const R=mul(11);x.fillStyle='#a3683a';x.fillRect(0,0,n,n);grain(x,n,R,60);
+  x.fillStyle='#683f1e';[n/3,2*n/3].forEach(p=>x.fillRect(0,p-1,n,3));
+  x.strokeStyle='#5a3418';x.lineWidth=12;x.strokeRect(6,6,n-12,n-12);
   [[16,16],[n-16,16],[16,n-16],[n-16,n-16]].forEach(([a,b])=>{x.fillStyle='#3b2a1c';x.beginPath();x.arc(a,b,5,0,7);x.fill();x.fillStyle='#d9c2a0';x.beginPath();x.arc(a-1.5,b-1.5,1.6,0,7);x.fill()})});
-const crateTex=mkTex(128,(x,n)=>{const R=mul(23);x.fillStyle='#d3a060';x.fillRect(0,0,n,n);grain(x,n,R,50);
-  x.strokeStyle='#8e6bd9';x.lineCap='round';x.lineWidth=13;x.beginPath();x.moveTo(14,14);x.lineTo(n-14,n-14);x.moveTo(n-14,14);x.lineTo(14,n-14);x.stroke();
-  x.lineWidth=18;x.strokeRect(9,9,n-18,n-18);x.strokeStyle='#b7a0ee';x.lineWidth=3;x.strokeRect(4,4,n-8,n-8)});
-const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#b4c6cf','#7e929c',3,3),roughness:.9});
-const floorMat2=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#a5b9c4','#75899a',3,5),roughness:.9});
-const wallMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#dcc8a2','#a8906a',4,9),roughness:.95});
+const crateTex=mkTex(128,(x,n)=>{const R=mul(23);x.fillStyle='#b98850';x.fillRect(0,0,n,n);grain(x,n,R,50);
+  x.strokeStyle='#7f62c8';x.lineCap='round';x.lineWidth=13;x.beginPath();x.moveTo(14,14);x.lineTo(n-14,n-14);x.moveTo(n-14,14);x.lineTo(14,n-14);x.stroke();
+  x.lineWidth=18;x.strokeRect(9,9,n-18,n-18);x.strokeStyle='#a892e6';x.lineWidth=3;x.strokeRect(4,4,n-8,n-8)});
+const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#9b9892','#5e5c59',3,3),roughness:.9});
+const floorMat2=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#8c8984','#555350',3,5),roughness:.9});
+const wallMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(128,brickDraw('#5a5a5f','#2c2c30',9,4)),roughness:.95});
 const railH=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(4),roughness:.7}), railV=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(5.5),roughness:.7});
 const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
 const mkBallTex=(col,hi)=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
-  x.fillStyle=col;x.fillRect(0,0,256,128);x.fillStyle='#fff6e0';x.fillRect(0,54,256,20);
+  x.fillStyle=col;x.fillRect(0,0,256,128);x.fillStyle='#f1dfb5';x.fillRect(0,54,256,20);
   x.fillStyle=hi;[[40,28],[168,28],[104,100],[232,100]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,13,0,7);x.fill()});
   const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
-const ballTex={red:mkBallTex('#e8352e','#ff8a6a'),blue:mkBallTex('#2f7fe0','#8ec4ff')};
+const ballTex={red:mkBallTex('#e2412d','#ff8a66'),blue:mkBallTex('#3f8fe0','#9ccbff')};
 const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex.red,roughness:.22});
-// backdrop under the board: one opaque picture with the board's soft shadow painted in
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:mkTex(512,(x,n)=>{
-  const g=x.createRadialGradient(n/2,n/2,n*.04,n/2,n/2,n*.32);g.addColorStop(0,'#63a8b2');g.addColorStop(1,'#2b5b69');x.fillStyle=g;x.fillRect(0,0,n,n);
-  const u=n/40*1.16,w=(COLS+1)*u,h=(ROWS+1)*u;x.shadowColor='rgba(8,30,40,.75)';x.shadowBlur=30;x.shadowOffsetX=2000+16;x.shadowOffsetY=26;
-  rr(x,n/2-w/2-2000,n/2-h/2,w,h,10);x.fillStyle='#000';x.fill()})}));
+// backdrop under the board: one opaque picture of a dark brick wall, vignette and the board's soft shadow painted in
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:mkTex(1024,(x,n)=>{
+  const c=document.createElement('canvas');c.width=c.height=128;brickDraw('#303033','#1d1d1f',31,4)(c.getContext('2d'),128);x.fillStyle=x.createPattern(c,'repeat');x.fillRect(0,0,n,n);
+  const g=x.createRadialGradient(n/2,n/2,n*.12,n/2,n/2,n*.36);g.addColorStop(0,'rgba(25,25,27,0)');g.addColorStop(1,'rgba(25,25,27,1)');x.fillStyle=g;x.fillRect(0,0,n,n);
+  const u=n/40*1.16,w=(COLS+1)*u,h=(ROWS+1)*u;x.shadowColor='rgba(0,0,0,.85)';x.shadowBlur=60;x.shadowOffsetX=4000+30;x.shadowOffsetY=50;
+  rr(x,n/2-w/2-4000,n/2-h/2,w,h,20);x.fillStyle='#000';x.fill()})}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-FLOOR_H-2.2;scene.add(ground);
 // the board pivots around its centre, like a wooden labyrinth
 const board=new THREE.Group();scene.add(board);
 let world=new THREE.Group();board.add(world);
-const pitMat=new THREE.MeshStandardMaterial({color:0x131c24,roughness:1});
-const holeMat=new THREE.MeshBasicMaterial({color:0x0b1218}), finishMat=new THREE.MeshBasicMaterial({color:0x3fd07a}), startMat=new THREE.MeshBasicMaterial({color:0xf08a2c});
+const pitMat=new THREE.MeshStandardMaterial({color:0x050506,roughness:1});
+const holeMat=new THREE.MeshBasicMaterial({color:0x050506}), finishMat=new THREE.MeshBasicMaterial({color:0x5fbf4a}), startMat=new THREE.MeshBasicMaterial({color:0xe2552d});
 const doorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:woodTex,roughness:.75});
-const fieldMat=new THREE.MeshBasicMaterial({color:0x3aa0ff}), puddleMat=new THREE.MeshBasicMaterial({color:0x3aa0ff});
-const blockMat=new THREE.MeshStandardMaterial({color:0xffffff,map:crateTex,roughness:.7}), socketMat=new THREE.MeshBasicMaterial({color:0x8e6bd9});
-const trackMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#cdbff0','#a590e0',3,13),roughness:.9});
-const starMat=new THREE.MeshStandardMaterial({color:0xffd23f,emissive:0x7a5a00,roughness:.3});
-const rimMat=new THREE.MeshBasicMaterial({color:0xf08a1c}), shineMat=new THREE.MeshBasicMaterial({color:0xb5dcff});
+const fieldMat=new THREE.MeshBasicMaterial({color:0x3f8fe0}), puddleMat=new THREE.MeshBasicMaterial({color:0x3f8fe0});
+const blockMat=new THREE.MeshStandardMaterial({color:0xffffff,map:crateTex,roughness:.7}), socketMat=new THREE.MeshBasicMaterial({color:0x8f73dc});
+const trackMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#a99ad8','#7460b8',3,13),roughness:.9});
+const starMat=new THREE.MeshStandardMaterial({color:0xf2c230,emissive:0x6a4c00,roughness:.3});
+const rimMat=new THREE.MeshBasicMaterial({color:0xc9781a}), shineMat=new THREE.MeshBasicMaterial({color:0xb5dcff});
 const starGeo=(()=>{const sh=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.13:.3,a=i/10*Math.PI*2-Math.PI/2;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
   sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:2});g.rotateX(-Math.PI/2);return g})();
-const platMat=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(1),roughness:.7}), gripMat=new THREE.MeshStandardMaterial({color:0xfff3d6,roughness:.6});
+const platMat=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(1),roughness:.7}), gripMat=new THREE.MeshStandardMaterial({color:0xf1dfb5,roughness:.6});
 const gripGeo=new THREE.CylinderGeometry(.2,.2,.04,24);
 /* ---- little bursts of chunky confetti (opaque cubes that shrink away) ---- */
 const parts=[],partGeo=new THREE.BoxGeometry(.11,.11,.11);
-const PM=c=>new THREE.MeshBasicMaterial({color:c}),pGold=[PM(0xffd23f),PM(0xfff3b0)],pBlue=[PM(0x3aa0ff),PM(0x9fd2ff)],pPurple=[PM(0x8e6bd9),PM(0xd3a060)],pAll=[PM(0xffd23f),PM(0xe8352e),PM(0x3aa0ff),PM(0x3fd07a),PM(0x8e6bd9),PM(0xfff3d6)];
+const PM=c=>new THREE.MeshBasicMaterial({color:c}),pGold=[PM(0xffd23f),PM(0xfff3b0)],pBlue=[PM(0x3aa0ff),PM(0x9fd2ff)],pPurple=[PM(0x8e6bd9),PM(0xd3a060)],pAll=[PM(0xf2c230),PM(0xe2552d),PM(0x3f8fe0),PM(0x5fbf4a),PM(0x8f73dc),PM(0xf1dfb5)];
 function burst(x,y,n,mats,pow){for(let i=0;i<n;i++){const m=new THREE.Mesh(partGeo,mats[i%mats.length]),a=Math.random()*6.283,sp=pow*(.5+Math.random());
   m.position.set(x-(COLS-1)/2,.3,y-(ROWS-1)/2);world.add(m);parts.push({m,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,vy:2.5+Math.random()*3.5,t:0,life:.55+Math.random()*.45})}}
 /* ---- sounds: tiny synth blips, switched on by the Start tap ---- */
@@ -495,7 +501,7 @@ function build(){
     im.castShadow=true;im.receiveShadow=true;world.add(im);
   });
   const wm=new THREE.InstancedMesh(wallGeo,wallMat,walls.length);
-  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,(WALL_H-FLOOR_H)/2,y-oz);wm.setMatrixAt(i,m);const v=.86+hash(x+3,y+7)*.14;wm.setColorAt(i,tint.setRGB(v,v*(.97+hash(y,x)*.03),v*(.92+hash(x*2,y)*.08)))});
+  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,(WALL_H-FLOOR_H)/2,y-oz);wm.setMatrixAt(i,m);const v=.86+hash(x+3,y+7)*.14;wm.setColorAt(i,tint.setRGB(v,v,v))});
   // wooden tray around the stone board
   const RT=.5,RH=WALL_H+.14;
   [[0,-(ROWS/2+RT/2),COLS+2*RT,0],[0,ROWS/2+RT/2,COLS+2*RT,0],[-(COLS/2+RT/2),0,ROWS,1],[COLS/2+RT/2,0,ROWS,1]].forEach(([x,z,len,rot])=>{
@@ -508,7 +514,7 @@ function build(){
   // start tile outline, finish hole (grey ring until every star is collected)
   flat(new THREE.RingGeometry(.52,.62,4,1,Math.PI/4),startMat,spawn.cx,spawn.cy,.012);
   flat(new THREE.CircleGeometry(.36,32),holeMat,LV.finish.x,LV.finish.y,.012);
-  LV.ring=flat(new THREE.RingGeometry(.36,.46,32),new THREE.MeshBasicMaterial({color:LV.stars.every(s=>s.got)?0x3fd07a:0x5a6f7a}),LV.finish.x,LV.finish.y,.013);
+  LV.ring=flat(new THREE.RingGeometry(.36,.46,32),new THREE.MeshBasicMaterial({color:LV.stars.every(s=>s.got)?0x5fbf4a:0x77736b}),LV.finish.x,LV.finish.y,.013);
   // stars
   LV.stars.forEach(st=>{st.mesh=new THREE.Mesh(starGeo,starMat);st.mesh.position.set(st.x-ox,.32,st.y-oz);st.mesh.castShadow=true;
     const rim=new THREE.Mesh(starGeo,rimMat);rim.scale.set(1.3,1,1.3);rim.position.y=-.05;st.mesh.add(rim);
@@ -794,7 +800,7 @@ function placeBall(dt){
     const pl=LV.plates.find(p=>!p.pressed&&p.x===B.tx&&p.y===B.ty);
     if(pl&&Math.abs(B.s)<.35){pl.pressed=true;pl.mesh.material.color.setHex(0x9a8a78);LV.doors.forEach(d=>d.open=true);sfx.plate();if(navigator.vibrate)navigator.vibrate(15)}
     const st=LV.stars.find(q=>!q.got&&q.x===B.tx&&q.y===B.ty);
-    if(st&&Math.abs(B.s)<.4){st.got=true;starsUI(st);sfx.star(LV.stars.filter(q=>q.got).length-1);burst(st.x,st.y,10,pGold,1.7);if(navigator.vibrate)navigator.vibrate(25);if(LV.stars.every(q=>q.got))LV.ring.material.color.setHex(0x3fd07a)}
+    if(st&&Math.abs(B.s)<.4){st.got=true;starsUI(st);sfx.star(LV.stars.filter(q=>q.got).length-1);burst(st.x,st.y,10,pGold,1.7);if(navigator.vibrate)navigator.vibrate(25);if(LV.stars.every(q=>q.got))LV.ring.material.color.setHex(0x5fbf4a)}
     const pu=LV.puddles.find(q=>q.x===B.tx&&q.y===B.ty&&q.color!==LV.color);
     if(pu&&Math.abs(B.s)<.35){LV.color=pu.color;ballMat.map=ballTex[pu.color];sfx.paint();burst(pu.x,pu.y,9,pBlue,1.5);if(navigator.vibrate)navigator.vibrate(15)}
     if(LV.finish.x===B.tx&&LV.finish.y===B.ty&&LV.stars.every(q=>q.got)&&Math.abs(B.s)<.3&&Math.abs(B.v)<cfg.finishv){G={state:'win',t:0};sfx.win();burst(LV.finish.x,LV.finish.y,30,pAll,2.6);if(navigator.vibrate)navigator.vibrate([20,40,20])}
