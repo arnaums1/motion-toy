@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Tilt and motion test</title>
+<style>
+:root{--bg:#0e0e0e;--ink:#f2f2f2;--dim:#8a8a8a;--red:#e4002b;--line:#2a2a2a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+h1{font-size:20px;margin:12px 0 4px;font-weight:800}
+#status{color:var(--dim);font-size:13px;min-height:18px}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;gap:18px;min-height:0;perspective:700px}
+#level{width:min(42vw,190px);aspect-ratio:1;border-radius:50%;border:2px solid var(--line);position:relative;background:radial-gradient(circle,#1a1a1a 0 30%,transparent 31%)}
+#level::before,#level::after{content:"";position:absolute;background:var(--line)}
+#level::before{left:50%;top:0;bottom:0;width:1px}#level::after{top:50%;left:0;right:0;height:1px}
+#bub{position:absolute;width:26%;aspect-ratio:1;border-radius:50%;background:var(--red);left:37%;top:37%;box-shadow:0 0 18px #e4002b88;transition:background .2s}
+#phone{width:min(22vw,90px);aspect-ratio:.5;border-radius:14px;border:3px solid var(--ink);background:linear-gradient(160deg,#333,#111);transform-style:preserve-3d;position:relative}
+#phone::after{content:"";position:absolute;top:6px;left:35%;width:30%;height:4px;border-radius:2px;background:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.c{background:#161616;border-radius:8px;padding:6px 8px}
+.c b{display:block;font:600 18px/1.2 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.c span{color:var(--dim);font-size:11px}
+h2{font-size:12px;color:var(--dim);margin:6px 0 4px;font-weight:600}
+canvas{width:100%;height:70px;background:#161616;border-radius:8px;display:block}
+#shake{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:900 64px system-ui;color:var(--red);pointer-events:none;opacity:0;transition:opacity .4s}
+#go{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:5}
+#go button{font:700 18px system-ui;background:var(--red);color:#fff;border:0;border-radius:12px;padding:16px 28px;min-height:44px}
+#go p{color:var(--dim);max-width:30em;margin:0}
+.row{display:flex;gap:8px;margin:8px 0 10px}
+.row button{flex:1;font:600 14px system-ui;background:#222;color:var(--ink);border:0;border-radius:8px;padding:10px;min-height:44px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="go">
+  <h1>Tilt and motion test</h1>
+  <p>Tap start to read the gyroscope and accelerometer. On iPhone you'll get a permission popup. Tap Allow.</p>
+  <button id="start">Start sensors</button>
+  <p id="err"></p>
+</div>
+
+<h1>Tilt and motion</h1>
+<div id="status">Waiting…</div>
+
+<div id="stage"><div id="level"><div id="bub"></div></div><div id="phone"></div></div>
+
+<h2>Orientation (degrees)</h2>
+<div class="grid">
+  <div class="c"><span>alpha · compass</span><b id="a">–</b></div>
+  <div class="c"><span>beta · front/back</span><b id="b">–</b></div>
+  <div class="c"><span>gamma · left/right</span><b id="g">–</b></div>
+</div>
+<h2>Acceleration without gravity (m/s²)</h2>
+<div class="grid">
+  <div class="c"><span>x</span><b id="ax">–</b></div>
+  <div class="c"><span>y</span><b id="ay">–</b></div>
+  <div class="c"><span>z</span><b id="az">–</b></div>
+</div>
+<h2>Rotation rate (°/s) · max accel <span id="mx">0</span></h2>
+<div class="grid">
+  <div class="c"><span>alpha</span><b id="ra">–</b></div>
+  <div class="c"><span>beta</span><b id="rb">–</b></div>
+  <div class="c"><span>gamma</span><b id="rg">–</b></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="row"><button id="zero">Zero tilt</button><button id="reset">Reset max</button></div>
+<div id="shake">SHAKE!</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const f=(v,d=1)=>v==null?'–':(v>=0?' ':'')+v.toFixed(d);
+let ori={a:0,b:0,g:0},off={b:0,g:0},acc={x:0,y:0,z:0},rot={a:0,b:0,g:0};
+let gotO=false,gotM=false,maxA=0,lastShake=0,interval=0;
+const hist=[];
+
+function onOri(e){
+  if(e.beta==null)return;
+  gotO=true;
+  ori={a:e.webkitCompassHeading??e.alpha??0,b:e.beta,g:e.gamma};
+}
+function onMot(e){
+  gotM=true;interval=e.interval||interval;
+  const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:null;
+  const ag=e.accelerationIncludingGravity;
+  if(a)acc={x:a.x,y:a.y,z:a.z};
+  else if(ag)acc={x:ag.x,y:ag.y,z:ag.z-9.81};
+  const r=e.rotationRate;
+  if(r)rot={a:r.alpha||0,b:r.beta||0,g:r.gamma||0};
+  const m=Math.hypot(acc.x,acc.y,acc.z);
+  if(m>maxA)maxA=m;
+  hist.push(m);if(hist.length>150)hist.shift();
+  if(m>15&&performance.now()-lastShake>800){
+    lastShake=performance.now();
+    $('shake').style.opacity=1;setTimeout(()=>$('shake').style.opacity=0,400);
+    if(navigator.vibrate)navigator.vibrate(60);
+  }
+}
+
+async function start(){
+  const err=$('err');
+  if(!window.isSecureContext){err.textContent='This page needs HTTPS. Sensors are blocked over http://.';return}
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const p=await DeviceOrientationEvent.requestPermission();
+      if(p!=='granted'){err.textContent='Permission denied. On iOS, close the tab and reopen the page to ask again.';return}
+    }
+    if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
+      await DeviceMotionEvent.requestPermission();
+    }
+  }catch(e){err.textContent='Permission error: '+e.message;return}
+  window.addEventListener('deviceorientation',onOri);
+  window.addEventListener('devicemotion',onMot);
+  $('go').style.display='none';
+  setTimeout(()=>{if(!gotO&&!gotM)$('status').textContent='No sensor data. Try a phone (desktop has no gyro), or check the browser’s motion-sensor setting.'},1500);
+  requestAnimationFrame(loop);
+}
+$('start').addEventListener('click',start);
+$('zero').addEventListener('click',()=>{off={b:ori.b,g:ori.g}});
+$('reset').addEventListener('click',()=>{maxA=0});
+
+const cv=$('cv'),cx=cv.getContext('2d');
+function draw(){
+  const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;
+  if(cv.width!==w*d){cv.width=w*d;cv.height=h*d}
+  cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);
+  cx.strokeStyle='#333';cx.beginPath();cx.moveTo(0,h-15/30*h);cx.lineTo(w,h-15/30*h);cx.stroke();
+  cx.strokeStyle='#e4002b';cx.lineWidth=2;cx.beginPath();
+  hist.forEach((v,i)=>{const x=i/149*w,y=h-Math.min(v,30)/30*h;i?cx.lineTo(x,y):cx.moveTo(x,y)});
+  cx.stroke();
+}
+
+function loop(){
+  const b=ori.b-off.b,g=ori.g-off.g;
+  $('a').textContent=f(ori.a,0);$('b').textContent=f(b);$('g').textContent=f(g);
+  $('ax').textContent=f(acc.x,2);$('ay').textContent=f(acc.y,2);$('az').textContent=f(acc.z,2);
+  $('ra').textContent=f(rot.a,0);$('rb').textContent=f(rot.b,0);$('rg').textContent=f(rot.g,0);
+  $('mx').textContent=maxA.toFixed(1);
+  const cl=v=>Math.max(-1,Math.min(1,v/45));
+  const bub=$('bub'),flat=Math.abs(b)<1.5&&Math.abs(g)<1.5;
+  bub.style.transform=`translate(${-cl(g)*140}%,${-cl(b)*140}%)`;
+  bub.style.background=flat?'#2ecc71':'#e4002b';
+  $('phone').style.transform=`rotateX(${b}deg) rotateY(${-g}deg)`;
+  $('status').textContent=(gotO?'Orientation ✓':'Orientation —')+'  ·  '+(gotM?'Motion ✓':'Motion —')+(interval?`  ·  ${Math.round(1000/interval)} Hz`:'')+(flat?'  ·  LEVEL':'');
+  draw();
+  requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>
