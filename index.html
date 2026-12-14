@@ -437,7 +437,8 @@ const crateTex=mkTex(128,(x,n)=>{const R=mul(23);x.fillStyle='#b98850';x.fillRec
 const floorMat=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#9b9892','#5e5c59',3,3),roughness:.9});
 const floorMat2=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex('#8c8984','#555350',3,5),roughness:.9});
 const wallMat=new THREE.MeshStandardMaterial({color:0xffffff,map:mkTex(128,brickDraw('#5a5a5f','#2c2c30',9,4)),roughness:.95});
-const railH=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(4),roughness:.7}), railV=new THREE.MeshStandardMaterial({color:0xffffff,map:plankTex(5.5),roughness:.7});
+const topMat=new THREE.MeshStandardMaterial({color:0x2b2b2f,roughness:1});
+const wallMats=[wallMat,wallMat,topMat,wallMat,wallMat,wallMat];
 const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
 const mkBallTex=(col,hi)=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
   x.fillStyle=col;x.fillRect(0,0,256,128);x.fillStyle='#f1dfb5';x.fillRect(0,54,256,20);
@@ -445,13 +446,6 @@ const mkBallTex=(col,hi)=>{const c=document.createElement('canvas');c.width=256;
   const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
 const ballTex={red:mkBallTex('#e2412d','#ff8a66'),blue:mkBallTex('#3f8fe0','#9ccbff')};
 const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,map:ballTex.red,roughness:.22});
-// backdrop under the board: one opaque picture of a dark brick wall, vignette and the board's soft shadow painted in
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:mkTex(1024,(x,n)=>{
-  const c=document.createElement('canvas');c.width=c.height=128;brickDraw('#303033','#1d1d1f',31,4)(c.getContext('2d'),128);x.fillStyle=x.createPattern(c,'repeat');x.fillRect(0,0,n,n);
-  const g=x.createRadialGradient(n/2,n/2,n*.12,n/2,n/2,n*.36);g.addColorStop(0,'rgba(25,25,27,0)');g.addColorStop(1,'rgba(25,25,27,1)');x.fillStyle=g;x.fillRect(0,0,n,n);
-  const u=n/40*1.16,w=(COLS+1)*u,h=(ROWS+1)*u;x.shadowColor='rgba(0,0,0,.85)';x.shadowBlur=60;x.shadowOffsetX=4000+30;x.shadowOffsetY=50;
-  rr(x,n/2-w/2-4000,n/2-h/2,w,h,20);x.fillStyle='#000';x.fill()})}));
-ground.rotation.x=-Math.PI/2;ground.position.y=-FLOOR_H-2.2;scene.add(ground);
 // the board pivots around its centre, like a wooden labyrinth
 const board=new THREE.Group();scene.add(board);
 let world=new THREE.Group();board.add(world);
@@ -500,12 +494,12 @@ function build(){
     list.forEach(([x,y],i)=>{m.makeTranslation(x-ox,-FLOOR_H/2,y-oz);im.setMatrixAt(i,m);const v=.9+hash(x,y)*.1;im.setColorAt(i,tint.setRGB(v,v,v))});
     im.castShadow=true;im.receiveShadow=true;world.add(im);
   });
-  const wm=new THREE.InstancedMesh(wallGeo,wallMat,walls.length);
-  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,(WALL_H-FLOOR_H)/2,y-oz);wm.setMatrixAt(i,m);const v=.86+hash(x+3,y+7)*.14;wm.setColorAt(i,tint.setRGB(v,v,v))});
-  // wooden tray around the stone board
-  const RT=.5,RH=WALL_H+.14;
-  [[0,-(ROWS/2+RT/2),COLS+2*RT,0],[0,ROWS/2+RT/2,COLS+2*RT,0],[-(COLS/2+RT/2),0,ROWS,1],[COLS/2+RT/2,0,ROWS,1]].forEach(([x,z,len,rot])=>{
-    const r=new THREE.Mesh(new THREE.BoxGeometry(len,RH+FLOOR_H,RT),rot?railV:railH);r.position.set(x,(RH-FLOOR_H)/2,z);if(rot)r.rotation.y=Math.PI/2;r.castShadow=true;r.receiveShadow=true;world.add(r)});
+  const wm=new THREE.InstancedMesh(wallGeo,wallMats,walls.length);
+  walls.forEach(([x,y],i)=>{m.makeTranslation(x-ox,(WALL_H-FLOOR_H)/2,y-oz);wm.setMatrixAt(i,m)});
+  // the ceiling carries on past the board in every direction, so the dungeon is cut into one dark slab
+  const EX=18;
+  [[0,-(ROWS/2+EX/2),COLS+2*EX,EX],[0,ROWS/2+EX/2,COLS+2*EX,EX],[-(COLS/2+EX/2),0,EX,ROWS],[COLS/2+EX/2,0,EX,ROWS]].forEach(([x,z,w,d])=>{
+    const r=new THREE.Mesh(new THREE.BoxGeometry(w,.4,d),topMat);r.position.set(x,WALL_H-.2,z);r.receiveShadow=true;world.add(r)});
   wm.castShadow=true;wm.receiveShadow=true;world.add(wm);
   // one dark plate far below everything: the bottom of the shafts and of the gaps between tiles
   const bottom=new THREE.Mesh(new THREE.BoxGeometry(COLS,.02,ROWS),pitMat);
@@ -568,7 +562,7 @@ function resize(){
   camera.fov=cfg.fov;
   // fixed camera straight above, distance chosen so the whole board fits (with room for the tilt + HUD)
   const t=Math.tan(camera.fov*Math.PI/360);
-  const w=COLS+2.5,h=ROWS+3.8;
+  const w=COLS+1,h=ROWS+3;
   const d=Math.max(h/2/t,w/2/(t*camera.aspect));
   camera.up.set(0,0,-1); // screen-up = board's top row
   camera.position.set(0,d,-.8); // shifted a bit so the HUD doesn't cover the top row
