@@ -3,83 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Tilt and motion test</title>
+<title>Motion toy · dungeon</title>
 <style>
-:root{--bg:#0e0e0e;--ink:#f2f2f2;--dim:#8a8a8a;--red:#e4002b;--line:#2a2a2a}
+:root{--bg:#0e0e0e;--ink:#f2f2f2;--dim:#8a8a8a;--red:#e4002b;--line:#2a2a2a;--panel:#161616}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none}
-body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
-h1{font-size:20px;margin:12px 0 4px;font-weight:800}
-#status{color:var(--dim);font-size:13px;min-height:18px}
-#stage{flex:1;display:flex;align-items:center;justify-content:center;gap:18px;min-height:0;perspective:700px}
-#level{width:min(42vw,190px);aspect-ratio:1;border-radius:50%;border:2px solid var(--line);position:relative;background:radial-gradient(circle,#1a1a1a 0 30%,transparent 31%)}
-#level::before,#level::after{content:"";position:absolute;background:var(--line)}
-#level::before{left:50%;top:0;bottom:0;width:1px}#level::after{top:50%;left:0;right:0;height:1px}
-#bub{position:absolute;width:26%;aspect-ratio:1;border-radius:50%;background:var(--red);left:37%;top:37%;box-shadow:0 0 18px #e4002b88;transition:background .2s}
-#phone{width:min(22vw,90px);aspect-ratio:.5;border-radius:14px;border:3px solid var(--ink);background:linear-gradient(160deg,#333,#111);transform-style:preserve-3d;position:relative}
-#phone::after{content:"";position:absolute;top:6px;left:35%;width:30%;height:4px;border-radius:2px;background:var(--ink)}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
-.c{background:#161616;border-radius:8px;padding:6px 8px}
-.c b{display:block;font:600 18px/1.2 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
-.c span{color:var(--dim);font-size:11px}
-h2{font-size:12px;color:var(--dim);margin:6px 0 4px;font-weight:600}
-canvas{width:100%;height:70px;background:#161616;border-radius:8px;display:block}
-#shake{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:900 64px system-ui;color:var(--red);pointer-events:none;opacity:0;transition:opacity .4s}
-#go{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:5}
-#go button{font:700 18px system-ui;background:var(--red);color:#fff;border:0;border-radius:12px;padding:16px 28px;min-height:44px}
+html,body{margin:0;height:100%;background:#1c1d20;color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none}
+#hud b{font-weight:800;font-size:15px;flex:1;text-shadow:0 1px 3px #000}
+#hud button{pointer-events:auto}
+button{font:600 14px system-ui;background:#2b2d31;color:var(--ink);border:0;border-radius:10px;padding:10px 14px;min-height:44px}
+button:active{background:#3a3d42}
+#tiltdot{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:56px;height:56px;border-radius:50%;background:#2b2d31;pointer-events:none}
+#tiltdot i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--red);left:21px;top:21px}
+#go{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:20}
+#go button{background:var(--red);color:#fff;font-size:18px;padding:16px 28px}
 #go p{color:var(--dim);max-width:30em;margin:0}
-.row{display:flex;gap:8px;margin:8px 0 10px}
-.row button{flex:1;font:600 14px system-ui;background:#222;color:var(--ink);border:0;border-radius:8px;padding:10px;min-height:44px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="go">
-  <h1>Tilt and motion test</h1>
-  <p>Tap start to read the gyroscope and accelerometer. On iPhone you'll get a permission popup. Tap Allow.</p>
-  <button id="start">Start sensors</button>
+  <h1 style="margin:0;font-size:26px">Dungeon tilt</h1>
+  <p>Hold the phone the way you normally would and tap start. That angle becomes "level". On iPhone, tap Allow on the motion popup.</p>
+  <button id="start">Start</button>
   <p id="err"></p>
 </div>
 
-<h1>Tilt and motion</h1>
-<div id="status">Waiting…</div>
+<div id="view"></div>
+<div id="hud"><b>Dungeon tilt</b><button id="recenter">Recenter</button><button id="newmap">New map</button><button id="opensens">Sensors</button></div>
+<div id="tiltdot"><i id="tdi"></i></div>
 
-<div id="stage"><div id="level"><div id="bub"></div></div><div id="phone"></div></div>
-
-<h2>Orientation (degrees)</h2>
-<div class="grid">
-  <div class="c"><span>alpha · compass</span><b id="a">–</b></div>
-  <div class="c"><span>beta · front/back</span><b id="b">–</b></div>
-  <div class="c"><span>gamma · left/right</span><b id="g">–</b></div>
+<!-- Sensor debug screen -->
+<style>
+#sens{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);overflow-y:auto;touch-action:pan-y}
+#sens.on{display:flex}
+#sens h1{font-size:20px;margin:12px 0 4px;font-weight:800;display:flex;align-items:center;gap:8px}
+#sens h1 span{flex:1}
+#status{color:var(--dim);font-size:13px;min-height:18px}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;gap:18px;min-height:200px;perspective:700px}
+#level{width:min(42vw,190px);aspect-ratio:1;border-radius:50%;border:2px solid var(--line);position:relative;background:radial-gradient(circle,#1a1a1a 0 30%,var(--bg) 31%)}
+#level::before,#level::after{content:"";position:absolute;background:var(--line)}
+#level::before{left:50%;top:0;bottom:0;width:1px}#level::after{top:50%;left:0;right:0;height:1px}
+#bub{position:absolute;width:26%;aspect-ratio:1;border-radius:50%;background:var(--red);left:37%;top:37%}
+#phone{width:min(22vw,90px);aspect-ratio:.5;border-radius:14px;border:3px solid var(--ink);background:linear-gradient(160deg,#333,#111);transform-style:preserve-3d;position:relative}
+#phone::after{content:"";position:absolute;top:6px;left:35%;width:30%;height:4px;border-radius:2px;background:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.c{background:var(--panel);border-radius:8px;padding:6px 8px}
+.c b{display:block;font:600 18px/1.2 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.c span{color:var(--dim);font-size:11px}
+#sens h2{font-size:12px;color:var(--dim);margin:6px 0 4px;font-weight:600}
+#cv{width:100%;height:70px;background:var(--panel);border-radius:8px;display:block}
+#shake{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:900 64px system-ui;color:var(--red);pointer-events:none;opacity:0;transition:opacity .4s;z-index:15}
+.row{display:flex;gap:8px;margin:8px 0 10px;flex-wrap:wrap}
+.row button{flex:1}
+.row button.on{background:var(--red);color:#fff}
+</style>
+<div id="sens">
+  <h1><span>Tilt and motion</span><button id="closesens">Back to dungeon</button></h1>
+  <div id="status">Waiting…</div>
+  <div id="stage"><div id="level"><div id="bub"></div></div><div id="phone"></div></div>
+  <h2>Orientation (degrees, relative to recenter)</h2>
+  <div class="grid">
+    <div class="c"><span>alpha · compass</span><b id="a">–</b></div>
+    <div class="c"><span>beta · front/back</span><b id="b">–</b></div>
+    <div class="c"><span>gamma · left/right</span><b id="g">–</b></div>
+  </div>
+  <h2>Acceleration without gravity (m/s²)</h2>
+  <div class="grid">
+    <div class="c"><span>x</span><b id="ax">–</b></div>
+    <div class="c"><span>y</span><b id="ay">–</b></div>
+    <div class="c"><span>z</span><b id="az">–</b></div>
+  </div>
+  <h2>Rotation rate (°/s) · max accel <span id="mx">0</span></h2>
+  <div class="grid">
+    <div class="c"><span>alpha</span><b id="ra">–</b></div>
+    <div class="c"><span>beta</span><b id="rb">–</b></div>
+    <div class="c"><span>gamma</span><b id="rg">–</b></div>
+  </div>
+  <canvas id="cv"></canvas>
+  <h2>Camera</h2>
+  <div class="row"><button id="zero">Recenter tilt</button><button id="reset">Reset max</button></div>
+  <div class="row"><button id="flipx">Flip left/right</button><button id="flipy">Flip front/back</button></div>
 </div>
-<h2>Acceleration without gravity (m/s²)</h2>
-<div class="grid">
-  <div class="c"><span>x</span><b id="ax">–</b></div>
-  <div class="c"><span>y</span><b id="ay">–</b></div>
-  <div class="c"><span>z</span><b id="az">–</b></div>
-</div>
-<h2>Rotation rate (°/s) · max accel <span id="mx">0</span></h2>
-<div class="grid">
-  <div class="c"><span>alpha</span><b id="ra">–</b></div>
-  <div class="c"><span>beta</span><b id="rb">–</b></div>
-  <div class="c"><span>gamma</span><b id="rg">–</b></div>
-</div>
-<canvas id="cv"></canvas>
-<div class="row"><button id="zero">Zero tilt</button><button id="reset">Reset max</button></div>
 <div id="shake">SHAKE!</div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const f=(v,d=1)=>v==null?'–':(v>=0?' ':'')+v.toFixed(d);
-let ori={a:0,b:0,g:0},off={b:0,g:0},acc={x:0,y:0,z:0},rot={a:0,b:0,g:0};
-let gotO=false,gotM=false,maxA=0,lastShake=0,interval=0;
-const hist=[];
 
+/* ---------- settings ---------- */
+let cfg={fx:false,fy:false};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('dt-cfg')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('dt-cfg',JSON.stringify(cfg))}catch(e){}};
+const syncCfg=()=>{$('flipx').classList.toggle('on',cfg.fx);$('flipy').classList.toggle('on',cfg.fy)};
+
+/* ---------- sensors ---------- */
+let ori={a:0,b:0,g:0},off={b:0,g:0},acc={x:0,y:0,z:0},rot={a:0,b:0,g:0};
+let gotO=false,gotM=false,maxA=0,lastShake=0,interval=0,needZero=true,usePointer=false;
+const hist=[];
 function onOri(e){
   if(e.beta==null)return;
   gotO=true;
   ori={a:e.webkitCompassHeading??e.alpha??0,b:e.beta,g:e.gamma};
+  if(needZero){off={b:ori.b,g:ori.g};needZero=false}
 }
 function onMot(e){
   gotM=true;interval=e.interval||interval;
@@ -98,10 +128,15 @@ function onMot(e){
     if(navigator.vibrate)navigator.vibrate(60);
   }
 }
+// Desktop fallback: drag/move the pointer to fake tilt
+addEventListener('pointermove',e=>{
+  if(!usePointer)return;
+  ori.g=(e.clientX/innerWidth-.5)*60;
+  ori.b=(e.clientY/innerHeight-.5)*60;
+});
 
 async function start(){
   const err=$('err');
-  if(!window.isSecureContext){err.textContent='This page needs HTTPS. Sensors are blocked over http://.';return}
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
       const p=await DeviceOrientationEvent.requestPermission();
@@ -111,42 +146,178 @@ async function start(){
       await DeviceMotionEvent.requestPermission();
     }
   }catch(e){err.textContent='Permission error: '+e.message;return}
-  window.addEventListener('deviceorientation',onOri);
-  window.addEventListener('devicemotion',onMot);
+  addEventListener('deviceorientation',onOri);
+  addEventListener('devicemotion',onMot);
   $('go').style.display='none';
-  setTimeout(()=>{if(!gotO&&!gotM)$('status').textContent='No sensor data. Try a phone (desktop has no gyro), or check the browser’s motion-sensor setting.'},1500);
-  requestAnimationFrame(loop);
+  setTimeout(()=>{if(!gotO){usePointer=true;off={b:0,g:0};$('status').textContent='No tilt sensor — move the mouse to fake tilt.'}},1200);
 }
 $('start').addEventListener('click',start);
-$('zero').addEventListener('click',()=>{off={b:ori.b,g:ori.g}});
+const recenter=()=>{if(usePointer)off={b:0,g:0};else off={b:ori.b,g:ori.g}};
+$('recenter').addEventListener('click',recenter);
+$('zero').addEventListener('click',recenter);
 $('reset').addEventListener('click',()=>{maxA=0});
+$('opensens').addEventListener('click',()=>$('sens').classList.add('on'));
+$('closesens').addEventListener('click',()=>$('sens').classList.remove('on'));
+$('flipx').addEventListener('click',()=>{cfg.fx=!cfg.fx;save();syncCfg()});
+$('flipy').addEventListener('click',()=>{cfg.fy=!cfg.fy;save();syncCfg()});
+syncCfg();
 
+/* ---------- dungeon generation ---------- */
+const N=27; // grid size
+let map,rooms,spawn;
+function gen(){
+  map=Array.from({length:N},()=>Array(N).fill(1));
+  rooms=[];
+  for(let t=0;t<120&&rooms.length<9;t++){
+    const w=3+Math.floor(Math.random()*5),h=3+Math.floor(Math.random()*5);
+    const x=1+Math.floor(Math.random()*(N-w-2)),y=1+Math.floor(Math.random()*(N-h-2));
+    if(rooms.some(r=>x<r.x+r.w+1&&x+w+1>r.x&&y<r.y+r.h+1&&y+h+1>r.y))continue;
+    rooms.push({x,y,w,h,cx:x+(w>>1),cy:y+(h>>1)});
+    for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)map[j][i]=0;
+  }
+  rooms.sort((a,b)=>a.cx-b.cx);
+  const carveH=(x1,x2,y)=>{for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)map[y][x]=0};
+  const carveV=(y1,y2,x)=>{for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)map[y][x]=0};
+  for(let i=1;i<rooms.length;i++){
+    const a=rooms[i-1],b=rooms[i];
+    if(Math.random()<.5){carveH(a.cx,b.cx,a.cy);carveV(a.cy,b.cy,b.cx)}
+    else{carveV(a.cy,b.cy,a.cx);carveH(a.cx,b.cx,b.cy)}
+  }
+  // a couple of extra loops
+  for(let k=0;k<2&&rooms.length>3;k++){
+    const a=rooms[Math.floor(Math.random()*rooms.length)],b=rooms[Math.floor(Math.random()*rooms.length)];
+    if(a!==b){carveH(a.cx,b.cx,a.cy);carveV(a.cy,b.cy,b.cx)}
+  }
+  spawn=rooms[Math.floor(rooms.length/2)];
+}
+
+/* ---------- three.js scene ---------- */
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x1c1d20);
+const camera=new THREE.PerspectiveCamera(45,1,.1,200);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x44474d,.55));
+const sun=new THREE.DirectionalLight(0xffffff,.75);
+sun.position.set(-8,30,-12);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:80});
+sun.shadow.bias=-.0008;
+scene.add(sun);scene.add(sun.target);
+
+const WALL_H=1.4;
+const floorGeo=new THREE.BoxGeometry(.94,.1,.94);
+const wallGeo=new THREE.BoxGeometry(1,WALL_H,1);
+const floorMat=new THREE.MeshStandardMaterial({color:0xb9bcc1,roughness:.95});
+const floorMat2=new THREE.MeshStandardMaterial({color:0xa9adb3,roughness:.95});
+const wallMat=new THREE.MeshStandardMaterial({color:0x8d9198,roughness:.9});
+const baseMat=new THREE.MeshStandardMaterial({color:0x2a2c30,roughness:1});
+const ballMat=new THREE.MeshStandardMaterial({color:0xe4002b,roughness:.4});
+let world=new THREE.Group();scene.add(world);
+let ball;
+
+function build(){
+  scene.remove(world);
+  world.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+  world=new THREE.Group();scene.add(world);
+  const isFloor=(x,y)=>x>=0&&y>=0&&x<N&&y<N&&map[y][x]===0;
+  const floors=[],walls=[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    if(map[y][x]===0){floors.push([x,y]);continue}
+    let near=false;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(isFloor(x+dx,y+dy))near=true;
+    if(near)walls.push([x,y]);
+  }
+  const o=(N-1)/2,m=new THREE.Matrix4();
+  // checker floor: two instanced meshes so tiles read as a grid
+  const fa=floors.filter(([x,y])=>(x+y)%2===0),fb=floors.filter(([x,y])=>(x+y)%2===1);
+  [[fa,floorMat],[fb,floorMat2]].forEach(([list,mat])=>{
+    const im=new THREE.InstancedMesh(floorGeo,mat,list.length);
+    list.forEach(([x,y],i)=>{m.makeTranslation(x-o,-.05,y-o);im.setMatrixAt(i,m)});
+    im.receiveShadow=true;world.add(im);
+  });
+  const wm=new THREE.InstancedMesh(wallGeo,wallMat,walls.length);
+  walls.forEach(([x,y],i)=>{m.makeTranslation(x-o,WALL_H/2,y-o);wm.setMatrixAt(i,m)});
+  wm.castShadow=true;wm.receiveShadow=true;world.add(wm);
+  // dark base slab under everything
+  const base=new THREE.Mesh(new THREE.BoxGeometry(N,.2,N),baseMat);
+  base.position.y=-.2;base.receiveShadow=true;world.add(base);
+  // player marker (future physics ball)
+  ball=new THREE.Mesh(new THREE.SphereGeometry(.32,24,16),ballMat);
+  ball.position.set(spawn.cx-o,.32,spawn.cy-o);ball.castShadow=true;world.add(ball);
+  camTarget.set(ball.position.x,0,ball.position.z);
+  sun.target.position.copy(camTarget);
+  sun.position.set(camTarget.x-8,30,camTarget.z-12);
+}
+
+const camTarget=new THREE.Vector3();
+const camOff=new THREE.Vector3(0,0,0);
+const CAM_H=17, MAX_OFF=7.5, MAX_TILT=25;
+
+function resize(){
+  renderer.setSize(innerWidth,innerHeight,false);
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=camera.aspect<1?55:40;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+
+$('newmap').addEventListener('click',()=>{gen();build()});
+gen();build();
+
+/* ---------- sensor screen drawing ---------- */
 const cv=$('cv'),cx=cv.getContext('2d');
-function draw(){
+function drawGraph(){
   const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;
+  if(!w)return;
   if(cv.width!==w*d){cv.width=w*d;cv.height=h*d}
-  cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,h);
-  cx.strokeStyle='#333';cx.beginPath();cx.moveTo(0,h-15/30*h);cx.lineTo(w,h-15/30*h);cx.stroke();
+  cx.setTransform(d,0,0,d,0,0);cx.fillStyle='#161616';cx.fillRect(0,0,w,h);
+  cx.strokeStyle='#333';cx.lineWidth=1;cx.beginPath();cx.moveTo(0,h/2);cx.lineTo(w,h/2);cx.stroke();
   cx.strokeStyle='#e4002b';cx.lineWidth=2;cx.beginPath();
   hist.forEach((v,i)=>{const x=i/149*w,y=h-Math.min(v,30)/30*h;i?cx.lineTo(x,y):cx.moveTo(x,y)});
   cx.stroke();
 }
-
-function loop(){
-  const b=ori.b-off.b,g=ori.g-off.g;
+function sensUI(b,g){
   $('a').textContent=f(ori.a,0);$('b').textContent=f(b);$('g').textContent=f(g);
   $('ax').textContent=f(acc.x,2);$('ay').textContent=f(acc.y,2);$('az').textContent=f(acc.z,2);
   $('ra').textContent=f(rot.a,0);$('rb').textContent=f(rot.b,0);$('rg').textContent=f(rot.g,0);
   $('mx').textContent=maxA.toFixed(1);
   const cl=v=>Math.max(-1,Math.min(1,v/45));
-  const bub=$('bub'),flat=Math.abs(b)<1.5&&Math.abs(g)<1.5;
-  bub.style.transform=`translate(${-cl(g)*140}%,${-cl(b)*140}%)`;
-  bub.style.background=flat?'#2ecc71':'#e4002b';
+  const flat=Math.abs(b)<1.5&&Math.abs(g)<1.5;
+  $('bub').style.transform=`translate(${-cl(g)*140}%,${-cl(b)*140}%)`;
+  $('bub').style.background=flat?'#2ecc71':'#e4002b';
   $('phone').style.transform=`rotateX(${-b}deg) rotateY(${g}deg)`;
-  $('status').textContent=(gotO?'Orientation ✓':'Orientation —')+'  ·  '+(gotM?'Motion ✓':'Motion —')+(interval?`  ·  ${Math.round(1000/interval)} Hz`:'')+(flat?'  ·  LEVEL':'');
-  draw();
+  $('status').textContent=(usePointer?'Mouse tilt':(gotO?'Orientation ✓':'Orientation —')+'  ·  '+(gotM?'Motion ✓':'Motion —'))+(interval?`  ·  ${Math.round(1000/interval)} Hz`:'')+(flat?'  ·  LEVEL':'');
+  drawGraph();
+}
+
+/* ---------- main loop ---------- */
+const clamp=(v,a)=>Math.max(-a,Math.min(a,v));
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  // tilt relative to the recentered pose
+  const b=ori.b-off.b,g=ori.g-off.g;
+  const tx=clamp(g,MAX_TILT)/MAX_TILT*(cfg.fx?-1:1);
+  const ty=clamp(b,MAX_TILT)/MAX_TILT*(cfg.fy?-1:1);
+  // camera slides over the map while still looking at the same spot → walls' sides show
+  const k=1-Math.exp(-dt*8);
+  camOff.x+=(tx*MAX_OFF-camOff.x)*k;
+  camOff.z+=(ty*MAX_OFF-camOff.z)*k;
+  camera.position.set(camTarget.x+camOff.x,CAM_H,camTarget.z+camOff.z);
+  camera.lookAt(camTarget);
+  renderer.render(scene,camera);
+  $('tdi').style.transform=`translate(${tx*18}px,${ty*18}px)`;
+  if($('sens').classList.contains('on'))sensUI(b,g);
   requestAnimationFrame(loop);
 }
+requestAnimationFrame(loop);
 }
 </script>
 </body>
