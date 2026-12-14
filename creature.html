@@ -118,11 +118,24 @@ function loop(now){
     const s=toSpot(),heat=Math.max(0,Math.min(1,1-(s.d-ARRIVE)/Math.max(1,far-ARRIVE)));
     cx.fillStyle=`hsl(${Math.round(225*(1-Math.pow(heat,1.3)))},75%,${Math.round(28+heat*20)}%)`;cx.fillRect(0,0,W,H);
     const gap=1.4-1.2*Math.pow(heat,2);if(t>nextBeep){nextBeep=t+gap;t0=t;beep(300+heat*700,.09,.2)}
-    // arrow: with a compass it turns with the phone and points at the creature; without one, the top of the screen is north
-    cx.save();cx.translate(W/2,H/2);cx.rotate((s.b-(heading===null?0:heading))*D);const k=1+Math.max(0,1-(t-t0)/gap)*.12;cx.scale(k,k);
-    cx.fillStyle='#f2f2f2';cx.beginPath();cx.moveTo(0,-120);cx.lineTo(80,10);cx.lineTo(30,10);cx.lineTo(30,110);cx.lineTo(-30,110);cx.lineTo(-30,10);cx.lineTo(-80,10);cx.closePath();cx.fill();cx.restore();
-    $('word').textContent='About '+Math.max(1,Math.round(s.d/STEP))+' steps';
-    $('sub').textContent='Walk '+DIRS[Math.round(s.b/45)%8]+(heading===null?' (no compass: the top of the screen is north)':'')+' · location within '+Math.round(acc)+' m';
+    // a compass: the dial turns so N stays on real north, and the needle points at the creature.
+    // Without a compass sensor the dial stays put with north at the top of the screen.
+    const hd=heading===null?0:heading,R=Math.min(W*.4,150),k=1+Math.max(0,1-(t-t0)/gap)*.05,cxm=W/2,cym=H/2;
+    const at=(deg,r)=>[cxm+Math.sin((deg-hd)*D)*r,cym-Math.cos((deg-hd)*D)*r];
+    cx.fillStyle='#1c1d20';cx.beginPath();cx.arc(cxm,cym,R*k+10,0,7);cx.fill();
+    cx.fillStyle='#f2f2f2';cx.beginPath();cx.arc(cxm,cym,R*k,0,7);cx.fill();
+    cx.textAlign='center';cx.textBaseline='middle';
+    ['N','NE','E','SE','S','SW','W','NW'].forEach((l,i)=>{const big=i%2===0,[tx,ty]=at(i*45,R*(big?.7:.78));
+      cx.fillStyle=l==='N'?'#e4002b':big?'#1c1d20':'#6f737a';cx.font=(big?'800 '+Math.round(R*.24):'700 '+Math.round(R*.13))+'px system-ui';cx.fillText(l,tx,ty)});
+    for(let i=0;i<16;i++){const [x1,y1]=at(i*22.5,R*.96),[x2,y2]=at(i*22.5,R*(i%2?.92:.9));cx.strokeStyle='#1c1d20';cx.lineWidth=i%4?2:4;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke()}
+    cx.save();cx.translate(cxm,cym);cx.rotate((s.b-hd)*D);
+    cx.fillStyle='#f08a2c';cx.beginPath();cx.moveTo(0,-R*.6);cx.lineTo(R*.13,0);cx.lineTo(-R*.13,0);cx.closePath();cx.fill();
+    cx.fillStyle='#8d9198';cx.beginPath();cx.moveTo(0,R*.4);cx.lineTo(R*.1,0);cx.lineTo(-R*.1,0);cx.closePath();cx.fill();cx.restore();
+    cx.fillStyle='#1c1d20';cx.beginPath();cx.arc(cxm,cym,R*.07,0,7);cx.fill();
+    // a small mark above the dial: this is the way the phone is facing
+    cx.fillStyle='#f2f2f2';cx.beginPath();cx.moveTo(cxm,cym-R-18);cx.lineTo(cxm+14,cym-R-42);cx.lineTo(cxm-14,cym-R-42);cx.closePath();cx.fill();
+    $('word').textContent='About '+Math.max(1,Math.round(s.d))+' m';
+    $('sub').textContent='The orange needle points at the creature: walk '+DIRS[Math.round(s.b/45)%8]+(heading===null?' (no compass here: north is the top of the screen)':'')+' · location within '+Math.round(acc)+' m';
     if(s.d<ARRIVE){hide();[784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.2,.2),i*120))}
   }else if(phase!=='off'){
     const ang=Math.acos(Math.max(-1,Math.min(1,-dot(C,Z))))/D, heat=1-ang/180;   // angle between the camera and the creature
